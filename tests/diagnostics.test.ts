@@ -52,6 +52,7 @@ describe("KeyShot diagnostics", () => {
     const data = result.data as {
       ready: boolean;
       serverVersion: string;
+      interaction: unknown;
       checks: unknown[];
       config: { outputDir: string };
       availableFunctions?: unknown;
@@ -138,8 +139,13 @@ describe("KeyShot diagnostics", () => {
   });
 
   it("resolves a bare executable from PATH", async () => {
-    const resolved = await resolveExecutable(path.basename(process.execPath));
-    expect(resolved).not.toBeNull();
+    vi.stubEnv("PATH", path.dirname(process.execPath));
+    try {
+      const resolved = await resolveExecutable(path.basename(process.execPath));
+      expect(resolved).toBe(process.execPath);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("preserves completed checks when the startup runner throws", async () => {
