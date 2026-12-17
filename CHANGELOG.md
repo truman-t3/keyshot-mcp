@@ -4,6 +4,11 @@ All notable changes to KeyShot MCP are documented in this file.
 
 ## [Unreleased]
 
+- Update the MCP server and client libraries to 2.4.0 and check that both current and legacy clients receive the same tool list and matching JSON text and structured results.
+- 将 MCP 服务端和客户端库升级至 2.4.0，检查新旧客户端能否获取相同的工具列表，以及 JSON 文本与结构化结果是否一致。
+- Pin the development-only `cross-spawn` dependency to 7.1.2 to address Windows security advisories. It is not a runtime dependency of the npm package.
+- 将仅用于开发测试的 `cross-spawn` 固定为 7.1.2，修复 Windows 相关安全问题。通过 npm 安装的服务运行时不依赖该组件。
+
 ## [1.0.1] - 2026-11-20
 
 ### Render Reliability and Preview Guidance / 渲染可靠性与预览指引

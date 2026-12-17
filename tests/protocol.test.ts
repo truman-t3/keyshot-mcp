@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { Client as LegacyClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport as LegacyTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it } from "vitest";
 import { VERSION } from "../src/version.js";
 import { TOOL_CATALOG } from "../src/tools/catalog.js";
@@ -12,6 +13,15 @@ const serverParameters = {
   args: [path.resolve("dist/index.js")],
   stderr: "pipe" as const,
 };
+
+function expectPresetResponse(response: unknown) {
+  // Both clients must receive a result that SDK v1 can read.
+  const result = CallToolResultSchema.parse(response);
+  expect(result.structuredContent).toMatchObject({ ok: true });
+  const text = result.content.find((item) => item.type === "text")?.text;
+  if (!text) throw new Error("Missing JSON text in preset response");
+  expect(JSON.parse(text)).toEqual(result.structuredContent);
+}
 
 describe("published stdio entry", () => {
   it("serves the 2026-07-28 protocol, tools, prompts and resources", async () => {
@@ -34,8 +44,7 @@ describe("published stdio entry", () => {
         name: "keyshot_list_camera_presets",
         arguments: {},
       });
-      expect(result.structuredContent?.ok).toBe(true);
-      expect(result.content.some((item) => item.type === "text")).toBe(true);
+      expectPresetResponse(result);
       const prompt = await client.getPrompt({
         name: "keyshot_product_render",
         arguments: { goal: "Preview only" },
@@ -61,12 +70,16 @@ describe("published stdio entry", () => {
     try {
       await client.connect(new LegacyTransport(serverParameters));
       expect(client.getServerVersion()?.version).toBe(VERSION);
-      expect((await client.listTools()).tools).toHaveLength(19);
+      const { tools } = await client.listTools();
+      expect(tools).toHaveLength(19);
+      expect(tools.map((tool) => tool.name)).toEqual(
+        TOOL_CATALOG.map((tool) => tool.name),
+      );
       const result = await client.callTool({
         name: "keyshot_list_camera_presets",
         arguments: {},
       });
-      expect(result.structuredContent?.ok).toBe(true);
+      expectPresetResponse(result);
       expect((await client.listPrompts()).prompts).toHaveLength(1);
       expect((await client.listResources()).resources).toHaveLength(1);
     } finally {
