@@ -98,9 +98,6 @@ with headless scripting. Tested on **Windows 11 with KeyShot Studio 2025 (14.1)*
 See [tested configurations](docs/INTERNAL-ACCEPTANCE.md) for details.
 
 <!-- release-version: 1.1.0 -->
-<!-- release-status: pending -->
-
-> **1.1.0 is not published yet.** Build from source to try the 28 tools. The npm examples below apply after release.
 
 [Stable npm / 当前正式版](https://www.npmjs.com/package/keyshot-mcp) ·
 [Changelog](CHANGELOG.md) · [Upgrading](docs/UPGRADING.md)
@@ -382,8 +379,6 @@ Community conduct is covered by [Code of Conduct](CODE_OF_CONDUCT.md).
 
 准备好 Node.js 20+、支持 MCP 的客户端，以及本机已授权、支持后台脚本（headless）的 KeyShot。
 实测环境为 **Windows 11 + KeyShot Studio 2025（14.1）**。详见[实测范围](docs/INTERNAL-ACCEPTANCE.md)。
-
-> **1.1.0 尚未发布。** 体验 28 个工具请使用源码构建。以下 npm 命令在发布后使用。
 
 [Stable npm / 当前正式版](https://www.npmjs.com/package/keyshot-mcp) ·
 [更新记录](CHANGELOG.md) · [升级说明](docs/UPGRADING.md)
