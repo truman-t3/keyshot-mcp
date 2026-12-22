@@ -71,7 +71,7 @@ describe("published stdio entry", () => {
       await client.connect(new LegacyTransport(serverParameters));
       expect(client.getServerVersion()?.version).toBe(VERSION);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(19);
+      expect(tools).toHaveLength(28);
       expect(tools.map((tool) => tool.name)).toEqual(
         TOOL_CATALOG.map((tool) => tool.name),
       );
@@ -80,7 +80,7 @@ describe("published stdio entry", () => {
         arguments: {},
       });
       expectPresetResponse(result);
-      expect((await client.listPrompts()).prompts).toHaveLength(1);
+      expect((await client.listPrompts()).prompts).toHaveLength(2);
       expect((await client.listResources()).resources).toHaveLength(1);
     } finally {
       await client.close();

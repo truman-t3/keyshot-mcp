@@ -23,7 +23,7 @@ describe("designer-facing README", () => {
       "npm total downloads: 5,000+",
       "CI status",
       "MIT License",
-      "19 MCP tools",
+      "28 MCP tools",
       "KeyShot 14.1 tested",
       "Node.js 20 or newer",
       "TypeScript 5.9",
@@ -34,7 +34,7 @@ describe("designer-facing README", () => {
     expect(header).not.toMatch(/lobehub\.com\/badge|glama\.ai\/.*badge/);
     const groups = [...header.matchAll(/<p align="center">([\s\S]*?)<\/p>/g)]
       .map((match) => match[1])
-      .filter((group) => /alt="(?:npm version|19 MCP tools)"/.test(group));
+      .filter((group) => /alt="(?:npm version|28 MCP tools)"/.test(group));
     expect(groups).toHaveLength(2);
     expect(groups[0]).toContain('alt="npm total downloads: 5,000+"');
     expect(groups[1]).toContain('alt="KeyShot 14.1 tested"');
@@ -171,7 +171,7 @@ describe("designer-facing README", () => {
     expect(skill).toContain("不为显示而上传图片");
   });
 
-  it("keeps installation JSON parseable and pinned to the published version", () => {
+  it("keeps installation JSON parseable and pinned to the package version", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(root, "package.json"), "utf8"),
     );

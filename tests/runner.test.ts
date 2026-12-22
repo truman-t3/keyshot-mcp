@@ -2,6 +2,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -66,6 +67,34 @@ describe("runner", () => {
     await runKeyShotSerialized(makeConfig({ tmpDir }), { operation: "status" });
     const leftovers = readdirSync(tmpDir);
     expect(leftovers).toEqual([]);
+  });
+
+  it("discards only this request's partial frame after a timeout", async () => {
+    const config = makeConfig({
+      keyshotTimeoutMs: 1500,
+      keyshotOutputDir: join(tmpRoot, "timeout-test"),
+    });
+    const startedMarker = join(tmpRoot, "started");
+    const other = join(config.keyshotOutputDir, ".keyshot-mcp-render-other");
+    mkdirSync(other, { recursive: true });
+    const previous = join(config.keyshotOutputDir, "view.png");
+    writeFileSync(previous, "old image");
+    writeFileSync(join(other, "frame.png"), "other job");
+    const result = await runKeyShotSerialized(config, {
+      operation: "render",
+      outputPath: "view.png",
+      overwrite: true,
+      startedMarker,
+      delayMs: 10000,
+    });
+    expect(readFileSync(startedMarker, "utf8")).toBe("ready");
+    expect(result.errorCode).toBe("KEYSHOT_TIMEOUT");
+    expect(readFileSync(previous, "utf8")).toBe("old image");
+    expect(readFileSync(join(other, "frame.png"), "utf8")).toBe("other job");
+    expect(readdirSync(config.keyshotOutputDir).sort()).toEqual([
+      basename(other),
+      "view.png",
+    ]);
   });
 
   it("returns a structured failure and recovers after temporary storage fails", async () => {

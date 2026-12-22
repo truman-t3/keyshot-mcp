@@ -72,7 +72,11 @@ export function localFailure(
   error: string,
   extra?: Partial<KeyShotResult>,
 ): KeyShotResult {
-  const guidance = classifyError(error);
+  const diagnosticContext = [
+    extra?.keyshotStdoutTail ?? "",
+    ...(extra?.warnings ?? []),
+  ].join("\n");
+  const guidance = classifyError(error, diagnosticContext);
   return {
     ok: false,
     data: extra?.data ?? null,
@@ -87,7 +91,11 @@ export function localFailure(
 
 export function withErrorGuidance(result: KeyShotResult): KeyShotResult {
   if (result.ok || !result.error) return result;
-  const guidance = classifyError(result.error);
+  const diagnosticContext = [
+    result.keyshotStdoutTail ?? "",
+    ...(result.warnings ?? []),
+  ].join("\n");
+  const guidance = classifyError(result.error, diagnosticContext);
   return {
     ...result,
     errorCode: result.errorCode ?? guidance.errorCode,
@@ -95,11 +103,78 @@ export function withErrorGuidance(result: KeyShotResult): KeyShotResult {
   };
 }
 
-function classifyError(error: string): {
+function isGpuDiagnostic(text: string): boolean {
+  return text
+    .split(/\r?\n/)
+    .some(
+      (line) =>
+        /\b(?:cuda|optix|opengl|gpu|vram|nvrtc)\b/i.test(line) &&
+        /\b(?:error|failed|failure|out of memory|out of vram|device lost|insufficient|unavailable)\b/i.test(
+          line,
+        ),
+    );
+}
+
+function classifyError(
+  error: string,
+  diagnosticContext = "",
+): {
   errorCode: string;
   suggestions: string[];
 } {
   const normalized = error.toLowerCase();
+  if (normalized.includes("jpeg cannot have a transparent background")) {
+    return {
+      errorCode: "TRANSPARENCY_UNSUPPORTED",
+      suggestions: [
+        "Choose a PNG destination for transparency, or render JPEG with transparentBackground=false.",
+        "如需透明背景，请输出 PNG；如需 JPEG，请设置 transparentBackground=false。",
+      ],
+    };
+  }
+  if (
+    /environment not found in scene|cannot verify active environment|set environment (name|file|brightness|rotation) is unsupported/.test(
+      normalized,
+    )
+  ) {
+    return {
+      errorCode: "ENVIRONMENT_SELECTION_FAILED",
+      suggestions: [
+        "Use the exact scene name returned by keyshot_list_environments or a supported local lighting file. Check the active environment before retrying.",
+        "请使用 keyshot_list_environments 返回的场景环境名或支持的本地环境文件，核对当前环境后重试。",
+      ],
+    };
+  }
+  if (normalized.includes("material graph") && normalized.includes("surface")) {
+    return {
+      errorCode: "MATERIAL_GRAPH_FAILED",
+      suggestions: [
+        "Connect a shader to root.surface in the same edit before saving.",
+        "请在同一次编辑中把着色器重新连接到 root.surface，再保存副本。",
+      ],
+    };
+  }
+  if (
+    normalized.includes("shared material") ||
+    normalized.includes("cannot verify material usage")
+  ) {
+    return {
+      errorCode: "MATERIAL_SCOPE_REQUIRED",
+      suggestions: [
+        "Inspect usage.objects with keyshot_get_material. For one part, assign a separate material first. Only set allowSharedMaterial=true if the user confirms changing every linked part.",
+        "用 keyshot_get_material 查看 usage.objects。只改一件时先为它单独分配材质；用户确认修改全部共用部件后，才设置 allowSharedMaterial=true。",
+      ],
+    };
+  }
+  if (normalized.includes("incomplete render")) {
+    return {
+      errorCode: "RENDER_INCOMPLETE",
+      suggestions: [
+        "Check available disk space and retry the failed views only. Existing images were not replaced by partial files.",
+        "请检查磁盘空间，只重试失败的机位。未完成的图片不会替换已有成图。",
+      ],
+    };
+  }
   if (normalized.includes("camera not found")) {
     return {
       errorCode: "CAMERA_NOT_FOUND",
@@ -159,7 +234,7 @@ function classifyError(error: string): {
     return {
       errorCode: "MATERIAL_NOT_FOUND",
       suggestions: [
-        "Check the exact material name in the scene or local KeyShot library, or provide an existing single-material MTL file.",
+        "Check the exact material name in the scene or local KeyShot library using keyshot_list_materials, or provide an existing single-material MTL file.",
       ],
     };
   }
@@ -171,6 +246,24 @@ function classifyError(error: string): {
       errorCode: "MATERIAL_NOT_APPLIED",
       suggestions: [
         "The material change was not confirmed and no output scene was saved. Check the material source and inspect the target object before retrying.",
+      ],
+    };
+  }
+  if (normalized.includes("material parameter")) {
+    return {
+      errorCode: "MATERIAL_PARAMETER_FAILED",
+      suggestions: [
+        "Inspect the material first with keyshot_get_material to verify supported parameter names and value types (use #RRGGBB or [r, g, b] for colors).",
+        "请先调用 keyshot_get_material 查看该材质支持的参数名与值类型（颜色支持 #RRGGBB 或线性 [r, g, b]）。",
+      ],
+    };
+  }
+  if (normalized.includes("material graph")) {
+    return {
+      errorCode: "MATERIAL_GRAPH_FAILED",
+      suggestions: [
+        "Inspect the material nodes with keyshot_get_material and verify node IDs, types, and input/output port names before editing the graph.",
+        "请先调用 keyshot_get_material 确认节点 ID、类型及端口名后再编辑材质节点图。",
       ],
     };
   }
@@ -213,7 +306,8 @@ function classifyError(error: string): {
     return {
       errorCode: "KEYSHOT_TIMEOUT",
       suggestions: [
-        "Try the preview quality preset or increase KEYSHOT_TIMEOUT_MS for a long render.",
+        "Check completed images before retrying. Split large batches or increase KEYSHOT_TIMEOUT_MS and the MCP client's separate tool timeout.",
+        "先检查已完成的图片。可拆分批次，或分别调大 KEYSHOT_TIMEOUT_MS 和 MCP 客户端的工具超时。",
       ],
     };
   }
@@ -253,6 +347,15 @@ function classifyError(error: string): {
       errorCode: "PRESET_NOT_FOUND",
       suggestions: [
         "List the available presets first, then retry with one of the returned names.",
+      ],
+    };
+  }
+  if (isGpuDiagnostic(error) || isGpuDiagnostic(diagnosticContext)) {
+    return {
+      errorCode: "GPU_RENDER_ERROR",
+      suggestions: [
+        "KeyShot reported a GPU/CUDA/OptiX/OpenGL or VRAM error. Try lowering resolution or samples, updating GPU drivers, or switching the scene to CPU rendering.",
+        "KeyShot 报告了 GPU/CUDA/OptiX/OpenGL 或显存异常；建议降低分辨率/采样数、更新显卡驱动，或在场景中切换为 CPU 渲染后重试。",
       ],
     };
   }

@@ -53,7 +53,7 @@ const settings = { width: 320, height: 240, maxTimeSeconds: 2 };
 try {
   await client.connect(transport);
   assert.equal(client.getServerVersion()?.version, VERSION);
-  assert.equal((await client.listTools()).tools.length, 19);
+  assert.equal((await client.listTools()).tools.length, 28);
   const status = await call("keyshot_status", {});
   assert.equal(status.result.data.ready, true);
 
@@ -248,7 +248,12 @@ try {
 }
 
 async function call(name, args, ok = true) {
-  const response = await client.callTool({ name, arguments: args });
+  const response = await client.callTool(
+    { name, arguments: args },
+    {
+      timeout: config.keyshotTimeoutMs + 30000,
+    },
+  );
   const result = response.structuredContent;
   assert.ok(result, `${name} did not return structured content`);
   assert.equal(

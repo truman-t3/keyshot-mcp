@@ -1,0 +1,19 @@
+{
+  "name": "keyshot-mcp",
+  "owner": {
+    "name": "truman-t3",
+    "url": "https://github.com/truman-t3"
+  },
+  "metadata": {
+    "description": "Community KeyShot MCP plugin for Claude Code.",
+    "version": "1.1.0"
+  },
+  "plugins": [
+    {
+      "name": "keyshot",
+      "source": "./",
+      "description": "Control local KeyShot Studio through headless scripting: CMF material editing, camera framing, previews, and multi-variant batch rendering.",
+      "version": "1.1.0"
+    }
+  ]
+}

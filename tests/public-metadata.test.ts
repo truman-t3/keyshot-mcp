@@ -21,6 +21,15 @@ import {
   setCameraInputSchema,
   setEnvironmentSchema,
   syncSavedSceneSchema,
+  setVisibilityInputSchema,
+  listMaterialsSchema,
+  getMaterialInputSchema,
+  setMaterialParametersInputSchema,
+  renameMaterialSchema,
+  editMaterialGraphInputSchema,
+  listEnvironmentsSchema,
+  fitCameraSchema,
+  renderVariantsInputSchema,
 } from "../src/schemas.js";
 
 const publicSchemas = {
@@ -39,6 +48,15 @@ const publicSchemas = {
   setCameraInputSchema,
   setEnvironmentSchema,
   syncSavedSceneSchema,
+  setVisibilityInputSchema,
+  listMaterialsSchema,
+  getMaterialInputSchema,
+  setMaterialParametersInputSchema,
+  renameMaterialSchema,
+  editMaterialGraphInputSchema,
+  listEnvironmentsSchema,
+  fitCameraSchema,
+  renderVariantsInputSchema,
 };
 
 describe("public metadata", () => {

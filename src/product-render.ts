@@ -92,7 +92,7 @@ export async function prepareProductRenderRequest(
   return request;
 }
 
-async function resolveMaterialAssignments(
+export async function resolveMaterialAssignments(
   config: ServerConfig,
   assignments: NonNullable<ProductRenderInput["materialAssignments"]>,
 ): Promise<Array<Record<string, unknown>>> {

@@ -4,6 +4,10 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import type { ServerConfig } from "./config.js";
 import { normalizeOutputPath } from "./output-paths.js";
+import {
+  hasSolidBackground,
+  rememberSolidBackground,
+} from "./scene-background.js";
 import { renderPreview } from "./preview.js";
 import { localFailure, toolResponse } from "./result.js";
 import { syncSavedSceneInputSchema } from "./schemas.js";
@@ -78,6 +82,14 @@ export async function syncSavedScene(
       );
     }
 
+    const warnings: string[] = [];
+    if (await hasSolidBackground(config.keyshotOutputDir, sourcePath)) {
+      await rememberSolidBackground(
+        config.keyshotOutputDir,
+        copiedPath,
+        warnings,
+      );
+    }
     const baseData = {
       changed: true,
       sourcePath,
@@ -92,7 +104,7 @@ export async function syncSavedScene(
         ok: true,
         data: { ...baseData, previewEmbedded: false },
         outputFiles: [copiedPath],
-        warnings: [],
+        warnings,
         keyshotStdoutTail: "",
         error: null,
       }) as unknown as ToolResponse;
@@ -100,6 +112,7 @@ export async function syncSavedScene(
 
     const preview = (await previewFn(config, {
       scenePath: copiedPath,
+      transparentBackground: args.transparentBackground,
       camera: args.camera,
       width: args.width,
       height: args.height,
@@ -109,6 +122,7 @@ export async function syncSavedScene(
     const previewResult = preview.structuredContent as KeyShotResult;
     const combined: KeyShotResult = {
       ...previewResult,
+      warnings: [...warnings, ...previewResult.warnings],
       data: {
         ...baseData,
         previewEmbedded: previewResult.ok,

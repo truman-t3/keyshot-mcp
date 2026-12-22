@@ -1,6 +1,6 @@
 {
   "name": "keyshot-mcp",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "mcpName": "io.github.truman-t3/keyshot-mcp",
   "description": "Local MCP server for KeyShot product visualization, scene editing, camera control, and rendering.",
   "type": "module",
@@ -29,6 +29,7 @@
     "lint:python": "python -m ruff check scripts tests",
     "status": "node ./dist/cli/status.js",
     "smoke:keyshot": "tsc -p tsconfig.json && node ./scripts/keyshot-smoke.mjs",
+    "smoke:keyshot:cmf": "tsc -p tsconfig.json && node ./scripts/keyshot-cmf-smoke.mjs",
     "smoke:keyshot:materials": "tsc -p tsconfig.json && node ./scripts/keyshot-material-smoke.mjs",
     "smoke:keyshot:acceptance": "tsc -p tsconfig.json && node ./scripts/keyshot-acceptance-smoke.mjs",
     "smoke:keyshot:outputs": "tsc -p tsconfig.json && node ./scripts/keyshot-output-smoke.mjs"
@@ -62,6 +63,7 @@
     "skills",
     "docs",
     "glama.json",
+    ".claude-plugin",
     "lhm.plugin.json",
     "server.json",
     "README.md",

@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tools-19-55E6A5" alt="19 MCP tools">
+  <img src="https://img.shields.io/badge/tools-28-55E6A5" alt="28 MCP tools">
   <img src="https://img.shields.io/badge/KeyShot-14.1_tested-00AEEF" alt="KeyShot 14.1 tested">
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 20 or newer">
   <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&amp;logoColor=white" alt="TypeScript 5.9">
@@ -97,9 +97,12 @@ You'll need Node.js 20+, an MCP client and a licensed local installation of KeyS
 with headless scripting. Tested on **Windows 11 with KeyShot Studio 2025 (14.1)**.
 See [tested configurations](docs/INTERNAL-ACCEPTANCE.md) for details.
 
-<!-- release-version: 1.0.1 -->
+<!-- release-version: 1.1.0 -->
+<!-- release-status: pending -->
 
-[npm 1.0.1](https://www.npmjs.com/package/keyshot-mcp/v/1.0.1) ·
+> **1.1.0 is not published yet.** Build from source to try the 28 tools. The npm examples below apply after release.
+
+[Stable npm / 当前正式版](https://www.npmjs.com/package/keyshot-mcp) ·
 [Changelog](CHANGELOG.md) · [Upgrading](docs/UPGRADING.md)
 
 #### Ask Your Agent to Install
@@ -107,7 +110,7 @@ See [tested configurations](docs/INTERNAL-ACCEPTANCE.md) for details.
 Send this to an Agent that can configure your MCP client:
 
 ```text
-Install KeyShot MCP with npx -y keyshot-mcp@1.0.1 in my MCP client.
+Install KeyShot MCP with npx -y keyshot-mcp@1.1.0 in my MCP client.
 Find keyshot_headless.exe and set KEYSHOT_HEADLESS_EXE to its full path.
 Keep outputs in Documents/KeyShot MCP Outputs and external outputs disabled.
 Reload the client, run keyshot_status and explain how to fix any failed checks.
@@ -124,7 +127,7 @@ Adapt this `mcpServers` example to your client and replace the executable path w
   "mcpServers": {
     "keyshot": {
       "command": "npx",
-      "args": ["-y", "keyshot-mcp@1.0.1"],
+      "args": ["-y", "keyshot-mcp@1.1.0"],
       "env": {
         "KEYSHOT_HEADLESS_EXE": "C:/Program Files/KeyShot Studio/bin/keyshot_headless.exe"
       }
@@ -140,7 +143,7 @@ presets or KeyShot startup.
 <details>
 <summary>Global npm installation or source build</summary>
 
-**Global:** run `npm install -g keyshot-mcp@1.0.1`, then use `keyshot-mcp` as the
+**Global:** run `npm install -g keyshot-mcp@1.1.0`, then use `keyshot-mcp` as the
 client command with no `npx` arguments. Keep the same environment settings.
 
 **Source:**
@@ -197,6 +200,27 @@ Apply Brushed Steel to that part in a copy. Keep the glass unchanged and show me
 For objects with the same name, use the `objectPath` from `keyshot_inspect_scene`.
 Choose a preset or a material from your local KeyShot library. [Material guide](docs/MATERIALS.md)
 
+#### Compare Finishes Across Cameras
+
+```text
+Show the housing in its original finish and a matte blue (#2B3A42).
+Keep the glass and lighting unchanged. Preview both the front and hero views.
+```
+
+Use `keyshot_cmf_materials` to plan the finishes. `keyshot_render_variants`
+starts each one from the same saved scene. Two finishes and two cameras give
+four images. For a different aspect ratio, use `keyshot_fit_camera` on a copy.
+[Try four finishes on the lantern](examples/lantern-demo/README.md#four-finishes-two-cameras)
+
+The report lists each finish and camera separately. If one preset is missing,
+the other finishes still render by default. Set `continueOnError: false` to
+stop after a failure and mark remaining views as skipped.
+
+**Changing one part?** An object path identifies the part, but its material
+may also be used elsewhere. Check `usage.objects` in `keyshot_get_material`.
+For one part, assign it a separate material first. To change all linked parts,
+confirm the list and set `allowSharedMaterial: true` on that edit only.
+
 #### Continue After Saving in KeyShot
 
 ```text
@@ -233,6 +257,14 @@ environment to 45 degrees, save a scene copy and show a preview.
 ```
 
 Use `keyshot_set_camera` and `keyshot_set_environment` for focused changes.
+Choose an exact scene environment name from `keyshot_list_environments`.
+If KeyShot cannot confirm the change, the affected view won't render.
+
+**White background or transparent PNG?** Use `backgroundColor: "#FFFFFF"`
+for a white background. Set `transparentBackground: true` for a cutout PNG,
+or `false` to include the background in the preview and final image.
+Without a specified color or override, existing scenes keep KeyShot's alpha setting.
+[How saved copies remember a solid background](docs/UPGRADING.md)
 
 ### Render Quality
 
@@ -251,20 +283,20 @@ supply both `position` and `lookAt`.
 
 ### Tool Reference
 
-[All 19 tools and their parameters](docs/TOOLS.md)
+[All 28 tools and their parameters](docs/TOOLS.md)
 
-| Group                            | Tools                                                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Diagnose and review / 诊断与检查 | `keyshot_status`, `keyshot_inspect_scene`, `keyshot_preview_render`, `keyshot_sync_saved_scene`            |
-| Product workflow / 产品流程      | `keyshot_product_render`                                                                                   |
-| Import and save / 导入与保存     | `keyshot_import_model`, `keyshot_save_scene`                                                               |
-| Materials / 材质                 | `keyshot_list_material_presets`, `keyshot_apply_material_preset`, `keyshot_apply_material`                 |
-| Cameras / 相机                   | `keyshot_list_cameras`, `keyshot_list_camera_presets`, `keyshot_apply_camera_preset`, `keyshot_set_camera` |
-| Environment / 环境               | `keyshot_set_environment`                                                                                  |
-| Rendering / 渲染                 | `keyshot_render`, `keyshot_batch_render`, `keyshot_render_all_cameras`, `keyshot_render_queue`             |
+| Group                            | Tools                                                                                                                                                                                                                                     |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Diagnose and review / 诊断与检查 | `keyshot_status`, `keyshot_inspect_scene`, `keyshot_preview_render`, `keyshot_sync_saved_scene`                                                                                                                                           |
+| Product workflow / 产品流程      | `keyshot_product_render`                                                                                                                                                                                                                  |
+| Scene editing / 场景编辑         | `keyshot_import_model`, `keyshot_set_visibility`, `keyshot_save_scene`                                                                                                                                                                    |
+| Materials & CMF / 材质与 CMF     | `keyshot_list_materials`, `keyshot_get_material`, `keyshot_apply_material`, `keyshot_set_material_parameters`, `keyshot_rename_material`, `keyshot_edit_material_graph`, `keyshot_list_material_presets`, `keyshot_apply_material_preset` |
+| Cameras / 相机                   | `keyshot_list_cameras`, `keyshot_list_camera_presets`, `keyshot_apply_camera_preset`, `keyshot_set_camera`, `keyshot_fit_camera`                                                                                                          |
+| Environment / 环境               | `keyshot_list_environments`, `keyshot_set_environment`                                                                                                                                                                                    |
+| Rendering / 渲染                 | `keyshot_render`, `keyshot_batch_render`, `keyshot_render_all_cameras`, `keyshot_render_variants`, `keyshot_render_queue`                                                                                                                 |
 
-The product-render Prompt, workflow Resource and [Agent Skill](skills/keyshot-mcp/SKILL.md)
-guide your Agent through setup and tool selection.
+Use the product-render and CMF Prompts to plan a render or compare finishes.
+The workflow Resource and [Agent Skill](skills/keyshot-mcp/SKILL.md) cover setup and tool selection.
 
 ### Camera and Material Presets
 
@@ -293,6 +325,7 @@ at your JSON file. KeyShot MCP reads the file but does not edit it.
 - **Naming:** Product renders add `-2`, `-3`, etc. to generated names on conflict. Choose separate paths for scenes and images. Explicit names stay as supplied.
 - **Overwriting:** Existing files are protected by default. `overwrite: true` can replace a separate output, never an input scene, model, material, environment or linked alias. Preview and sync always require new files.
 - **Queue:** Tasks run sequentially within each server instance. Separate instances have independent queues.
+- **Long renders:** The client may time out before KeyShot. Check the output folder before retrying, then run missing views in smaller batches. Each image is written to a temporary file and checked before it replaces an output.
 - **Confidential projects:** KeyShot MCP itself does not upload files. Review [what your client shares](SECURITY.md) before sending a preview to an Agent.
 
 ### Questions and Support
@@ -350,7 +383,9 @@ Community conduct is covered by [Code of Conduct](CODE_OF_CONDUCT.md).
 准备好 Node.js 20+、支持 MCP 的客户端，以及本机已授权、支持后台脚本（headless）的 KeyShot。
 实测环境为 **Windows 11 + KeyShot Studio 2025（14.1）**。详见[实测范围](docs/INTERNAL-ACCEPTANCE.md)。
 
-[npm 1.0.1](https://www.npmjs.com/package/keyshot-mcp/v/1.0.1) ·
+> **1.1.0 尚未发布。** 体验 28 个工具请使用源码构建。以下 npm 命令在发布后使用。
+
+[Stable npm / 当前正式版](https://www.npmjs.com/package/keyshot-mcp) ·
 [更新记录](CHANGELOG.md) · [升级说明](docs/UPGRADING.md)
 
 #### 把安装交给 Agent
@@ -358,7 +393,7 @@ Community conduct is covered by [Code of Conduct](CODE_OF_CONDUCT.md).
 把下面这段话发给能配置 MCP 客户端的 Agent：
 
 ```text
-请用 npx -y keyshot-mcp@1.0.1 在我的 MCP 客户端中安装 KeyShot MCP。
+请用 npx -y keyshot-mcp@1.1.0 在我的 MCP 客户端中安装 KeyShot MCP。
 找到本机 keyshot_headless.exe，把完整路径填入 KEYSHOT_HEADLESS_EXE。
 保留默认输出目录“文档/KeyShot MCP Outputs”，关闭外部输出。
 重新加载客户端，运行 keyshot_status。若有检查未通过，告诉我怎么修复。
@@ -375,7 +410,7 @@ Community conduct is covered by [Code of Conduct](CODE_OF_CONDUCT.md).
   "mcpServers": {
     "keyshot": {
       "command": "npx",
-      "args": ["-y", "keyshot-mcp@1.0.1"],
+      "args": ["-y", "keyshot-mcp@1.1.0"],
       "env": {
         "KEYSHOT_HEADLESS_EXE": "C:/Program Files/KeyShot Studio/bin/keyshot_headless.exe"
       }
@@ -390,7 +425,7 @@ Community conduct is covered by [Code of Conduct](CODE_OF_CONDUCT.md).
 <details>
 <summary>全局 npm 安装或源码运行</summary>
 
-**全局安装：** 运行 `npm install -g keyshot-mcp@1.0.1`，将客户端命令从 `npx` 改为
+**全局安装：** 运行 `npm install -g keyshot-mcp@1.1.0`，将客户端命令从 `npx` 改为
 `keyshot-mcp`，清空参数，保留环境变量。
 
 **源码运行：**
@@ -444,6 +479,25 @@ pnpm run build
 遇到同名对象，用 `keyshot_inspect_scene` 返回的 `objectPath` 指定部件。
 可以选用预设或本机 KeyShot 材质库中的材质。[材质应用说明](docs/MATERIALS.md)
 
+#### 多机位对比配色
+
+```text
+对比外壳原色和哑光深蓝（#2B3A42），玻璃和灯光保持不变。
+每种配色各出一张正视图和一张主视角预览。
+```
+
+用 `keyshot_cmf_materials` 规划配色，再用 `keyshot_render_variants` 批量出图。
+每套方案都从同一份已保存的场景开始，两套配色、两个机位共输出四张图。
+更换画幅时，先用 `keyshot_fit_camera` 在副本中重新取景。
+[试试灯具的四套配色](examples/lantern-demo/README.md#四套配色两个机位)
+
+结果按配色和机位逐张列出。某套配色缺少预设时，默认继续渲染其他方案。
+如希望遇错即停，设置 `continueOnError: false`，后续未执行的机位会标为跳过。
+
+**只想改一个零件？** 对象路径能定位零件，但它的材质可能与其他部件共用。
+先查看 `keyshot_get_material` 返回的 `usage.objects`。只改一件时，先给它分配独立材质。
+确实要一起改时，核对部件清单后，只在对应的编辑项里设置 `allowSharedMaterial: true`。
+
 #### 从 KeyShot 最近一次保存继续
 
 ```text
@@ -480,6 +534,13 @@ pnpm run build
 ```
 
 使用 `keyshot_set_camera` 和 `keyshot_set_environment` 分别调整相机与环境。
+切换环境时，请使用 `keyshot_list_environments` 列出的场景环境名。
+如果无法确认切换成功，受影响的机位不会沿用旧环境出图。
+
+**白底图还是透明 PNG？** 用 `backgroundColor: "#FFFFFF"` 指定白底。
+需要透明 PNG 时，设置 `transparentBackground: true`；预览和成图都要显示背景时，设为 `false`。
+未指定底色或透明选项的原有场景沿用 KeyShot 的设置。
+[副本如何记住纯色背景](docs/UPGRADING.md)
 
 ### 渲染质量
 
@@ -498,11 +559,11 @@ pnpm run build
 
 ### 工具参考
 
-按任务浏览 [19 个工具](#tool-reference)，或查阅[完整参数](docs/TOOLS.md)。
+按任务浏览 [28 个工具](#tool-reference)，或查阅[完整参数](docs/TOOLS.md)。
 常用入口是 `keyshot_status`、`keyshot_inspect_scene`、`keyshot_preview_render`、
 `keyshot_sync_saved_scene` 和 `keyshot_product_render`。
 
-产品渲染 Prompt、工作流 Resource 和 [Agent Skill](skills/keyshot-mcp/SKILL.md)
+可用产品渲染和 CMF 提示词规划出图、对比配色。工作流 Resource 和 [Agent Skill](skills/keyshot-mcp/SKILL.md)
 为 Agent 提供安装和工具选择指引。
 
 ### 相机与材质预设
@@ -531,6 +592,7 @@ pnpm run build
 - **文件命名：** 产品出图自动命名时，重名会加上 `-2`、`-3` 等编号。手动指定的名称保持不变。场景和图片请使用不同路径。
 - **覆盖保护：** 默认保留已有文件。`overwrite: true` 只可替换独立的输出文件，输入的场景、模型、材质、环境及其链接始终受保护。预览和保存同步只写新文件。
 - **任务排队：** 同一服务实例按顺序执行任务，多个独立 MCP 服务进程各自排队。
+- **长时间渲染：** 客户端可能先于 KeyShot 超时。重试前先检查输出目录，把缺少的机位分批补齐。每张图先写到临时文件，检查通过后才替换目标文件。
 - **保密项目：** KeyShot MCP 本身不主动上传文件。让 Agent 查看预览前，请先核对[客户端的数据流向与隐私设置](SECURITY.md)。
 
 ### 常见问题与支持
