@@ -2,7 +2,7 @@
 
 ## 1.1.0 Upgrade / 1.1.0 升级
 
-1. Keep the current client configuration and the original scenes. After npm lists `keyshot-mcp@1.1.0`, replace the package argument in your existing `npx` configuration. Keep the executable, output directory and preset settings.
+1. Back up your client configuration and keep the original scenes. In your existing `npx` configuration, change only the package argument to `keyshot-mcp@1.1.0`. Keep the executable, output directory and preset settings.
 2. Restart the MCP server, refresh the tool list and run `keyshot_status`. Check for 28 tools, including the original 19. Preview a saved scene before changing a copy.
 3. To roll back, restore the previous configuration (for example, `keyshot-mcp@1.0.1`) and restart. Remove 1.1-only options from saved requests. Rolling back does not undo edits or remove images.
 
@@ -10,7 +10,7 @@
 
 **Backgrounds.** KeyShot 14.1 saves the scene color but treats output alpha as a render option. For a copy saved with an explicit color, KeyShot MCP stores an empty marker under `KEYSHOT_OUTPUT_DIR/.keyshot-mcp-background`. Its name is a fingerprint of the file identity, path and timestamps, not the scene contents. This lets the same output directory restore an opaque background after reopening. Moving or editing the file, changing the output directory or removing the markers may reset this preference. Use `transparentBackground: false` to show the background again or `true` for a transparent PNG. JPEG is always opaque.
 
-1. 保留当前客户端配置和原始场景。等 npm 上架 `keyshot-mcp@1.1.0` 后，只替换现有 `npx` 配置中的包版本，保留 KeyShot 路径、输出目录和预设设置。
+1. 备份客户端配置并保留原始场景。将现有 `npx` 配置中的包名和版本改为 `keyshot-mcp@1.1.0`，保留 KeyShot 路径、输出目录和预设设置。
 2. 重启 MCP 服务并刷新工具列表，运行 `keyshot_status`。确认能看到 28 个工具，包括原有 19 个。先用已保存的场景预览，再修改副本。
 3. 回退时恢复原配置（例如 `keyshot-mcp@1.0.1`），移除请求中仅 1.1 支持的选项后重启。回退不会撤销场景编辑或删除图片。
 

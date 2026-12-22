@@ -4,7 +4,13 @@ All notable changes to KeyShot MCP are documented in this file.
 
 ## [Unreleased]
 
-## [1.1.0] - Pending / 尚未发布
+## [1.1.0] - 2026-12-22
+
+### Material editing and multi-camera rendering / 材质编辑与多机位出图
+
+Try `keyshot_render_variants` on a saved scene: compare three finishes from two cameras in one batch. The report lists all six views, including any that failed or were skipped.
+
+在已保存的场景中，用 `keyshot_render_variants` 从两个机位对比三套材质方案。一次调用即可查看全部六项出图结果，包括失败和跳过的项目。
 
 - Compare finishes and lighting across cameras in one batch. Inspect and edit scene materials and shader connections, rename materials, hide parts, fit a camera, and set a solid background on a scene copy.
 - 一次批量渲染多套配色、灯光和机位。在场景副本中检查和编辑材质参数及节点连接、重命名材质、隐藏部件、自动取景或设置纯色背景。
@@ -22,6 +28,12 @@ All notable changes to KeyShot MCP are documented in this file.
 - 将 MCP 服务端和客户端库升级至 2.4.0，检查新旧客户端能否获取相同的工具列表，以及 JSON 文本与结构化结果是否一致。
 - Pin the development-only `cross-spawn` dependency to 7.1.2 to address Windows security advisories. It is not a runtime dependency of the npm package.
 - 将仅用于开发测试的 `cross-spawn` 固定为 7.1.2，修复 Windows 相关安全问题。通过 npm 安装的服务运行时不依赖该组件。
+
+### Upgrade and validation / 升级与验证
+
+Set the package argument to `keyshot-mcp@1.1.0`, restart the MCP server and run `keyshot_status`. Refresh the tool list to see all 28 tools. We tested material edits, previews and batch renders with KeyShot 14.1 headless on Windows 11. Client UI and independent user testing are still pending.
+
+将包版本改为 `keyshot-mcp@1.1.0`，重启 MCP 服务并运行 `keyshot_status`，刷新工具列表后应看到 28 个工具。材质编辑、预览和批量出图已在 Windows 11 + KeyShot 14.1 后台模式下实测。客户端界面展示和独立用户试用尚未完成。
 
 ## [1.0.1] - 2026-11-20
 
