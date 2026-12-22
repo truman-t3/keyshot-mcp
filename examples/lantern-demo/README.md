@@ -77,6 +77,78 @@ to the inspected **metal** path, the same width/height/quality, and
 `lantern-demo/steel.bip` / `lantern-demo/steel.png` as outputs. Omit new camera or
 environment settings to retain the baseline setup.
 
+### Four Finishes, Two Cameras
+
+Start with the **steel** scene above. This comparison changes the tint of the
+same brushed steel shader, not the glass, lighting or shader type.
+
+1. Keep `Lantern Hero` and add a front perspective camera named `Lantern Front`.
+   Run `keyshot_fit_camera` once per camera at 960 × 1200 with `padding: 0.06`.
+   Use the first copy as input to the second call. Preview both views in the last copy.
+2. Inspect the metal part with `keyshot_get_material`. Check that `color` is writable
+   and `usage.objects` contains only the metal part. If other parts share this
+   material, give the metal part its own material before continuing.
+3. In the `keyshot_render_variants` example, replace the scene path with the last
+   `savedScene` and all three placeholders with the inspected metal path.
+   The fourth variant has no edits: it renders the original steel for reference.
+
+```json
+{
+  "scenePath": "C:/path/to/KeyShot MCP Outputs/lantern-demo/studio.bip",
+  "cameras": [
+    "Lantern Front",
+    "Lantern Hero"
+  ],
+  "variants": [
+    {
+      "name": "01_Petrol",
+      "materialParameters": [
+        {
+          "objectPath": "<metal objectPath returned by inspection>",
+          "parameters": {
+            "color": "#20556D"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02_Copper",
+      "materialParameters": [
+        {
+          "objectPath": "<metal objectPath returned by inspection>",
+          "parameters": {
+            "color": "#A14F2F"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03_Jade",
+      "materialParameters": [
+        {
+          "objectPath": "<metal objectPath returned by inspection>",
+          "parameters": {
+            "color": "#40674D"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04_Steel"
+    }
+  ],
+  "outputDir": "lantern-demo/CMF",
+  "width": 960,
+  "height": 1200,
+  "samples": 64,
+  "format": "png"
+}
+```
+
+Expect eight PNGs, two per finish. Check `succeeded`, `failed` and the individual
+results. If a client has a short tool timeout, run one finish at a time in separate
+output folders. Check for completed files before retrying.
+
 ### What to Check
 
 - Both objects appear; neither the handle nor base is clipped.
@@ -133,6 +205,23 @@ KeyShot 材质库文件或场景包。[素材说明](../../assets/demo/lantern/A
    `Steel Brushed`，或使用 `Brushed Steel` 预设。保持相机、环境和渲染参数不变，
    输出 `lantern-demo/steel.bip`、`steel.png`。
 6. 检查保存后的两个场景，确认只有金属材质发生变化；预览工具可直接把图返回给 Agent。
+
+### 四套配色，两个机位
+
+从上面的拉丝钢场景开始，保留玻璃和灯光，只调整同一份拉丝钢材质的颜色。
+蓝绿、铜色、玉绿是三种着色方案，原始拉丝钢作为对照。
+
+1. 保留 `Lantern Hero`，新建正面透视相机 `Lantern Front`。分别调用
+   `keyshot_fit_camera`，画幅设为 960 × 1200，`padding` 设为 0.06。
+   第二次用第一次保存的副本作为输入，在最后一份副本中预览两个机位。
+2. 用 `keyshot_get_material` 检查金属部件，确认 `color` 可写，且 `usage.objects`
+   只列出这个部件。若与其他部件共用材质，先给金属部件分配独立材质并复查。
+3. 使用[上方的批量出图示例](#four-finishes-two-cameras)，把 `scenePath` 换成最后一次返回的
+   `savedScene`，三处 `objectPath` 都换成实测的金属部件路径，再调用 `keyshot_render_variants`。
+   第四套不设修改项，直接渲染原始拉丝钢。
+
+正常应得到八张 PNG，每套配色各两张。核对 `succeeded`、`failed` 和各机位结果。
+客户端等待时间较短时，可按配色分批输出到不同目录。超时后先检查已有图片，再补渲缺少的机位。
 
 ### 验收与限制
 

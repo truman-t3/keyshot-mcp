@@ -5,19 +5,28 @@ import {
   applyMaterialInputSchema,
   applyMaterialPresetInputSchema,
   batchRenderSchema,
+  editMaterialGraphInputSchema,
+  fitCameraSchema,
+  getMaterialInputSchema,
   importModelSchema,
   listCameraPresetsSchema,
   listCamerasSchema,
+  listEnvironmentsSchema,
   listMaterialPresetsSchema,
+  listMaterialsSchema,
   previewRenderSchema,
   productRenderInputSchema,
+  renameMaterialSchema,
   renderAllCamerasSchema,
   renderQueueSchema,
   renderSchema,
+  renderVariantsInputSchema,
   saveSceneSchema,
   scenePathSchema,
   setCameraInputSchema,
   setEnvironmentSchema,
+  setMaterialParametersInputSchema,
+  setVisibilityInputSchema,
   syncSavedSceneSchema,
 } from "../schemas.js";
 
@@ -104,6 +113,17 @@ export const listCamerasTool = defineTool({
   annotations: readOnly,
 });
 
+export const listEnvironmentsTool = defineTool({
+  name: "keyshot_list_environments",
+  group: "Inspection",
+  title: "List and inspect environments",
+  description:
+    "List available KeyShot environments and inspect the active environment's name, brightness, rotation, and background color without modifying the scene.",
+  inputSchema: listEnvironmentsSchema,
+  outputSchema: keyShotResultSchema,
+  annotations: readOnly,
+});
+
 export const previewRenderTool = defineTool({
   name: "keyshot_preview_render",
   group: "Rendering",
@@ -170,6 +190,17 @@ export const renderAllCamerasTool = defineTool({
   annotations: writesOutput,
 });
 
+export const renderVariantsTool = defineTool({
+  name: "keyshot_render_variants",
+  group: "Rendering",
+  title: "Render CMF and lighting variants",
+  description:
+    "Render CMF and lighting variants from the saved scene in one headless session. Return one success, failure or skip per variant and camera without modifying the input.",
+  inputSchema: renderVariantsInputSchema,
+  outputSchema: keyShotResultSchema,
+  annotations: writesOutput,
+});
+
 export const importModelTool = defineTool({
   name: "keyshot_import_model",
   group: "Scene editing",
@@ -181,6 +212,39 @@ export const importModelTool = defineTool({
   annotations: writesOutput,
 });
 
+export const setVisibilityTool = defineTool({
+  name: "keyshot_set_visibility",
+  group: "Scene editing",
+  title: "Show or hide scene objects",
+  description:
+    "Show or hide one or more scene objects by name or scene-tree path, then save a new scene copy.",
+  inputSchema: setVisibilityInputSchema,
+  outputSchema: keyShotResultSchema,
+  annotations: writesOutput,
+});
+
+export const listMaterialsTool = defineTool({
+  name: "keyshot_list_materials",
+  group: "Materials",
+  title: "List scene and library materials",
+  description:
+    "List materials currently in a scene and/or in the local KeyShot material library with optional substring filtering and pagination limit.",
+  inputSchema: listMaterialsSchema,
+  outputSchema: keyShotResultSchema,
+  annotations: readOnly,
+});
+
+export const getMaterialTool = defineTool({
+  name: "keyshot_get_material",
+  group: "Materials",
+  title: "Inspect material parameters and graph",
+  description:
+    "Inspect a scene material by name or target object. Read its type, parameters, graph and usage, including the object paths sharing it, without modifying the scene.",
+  inputSchema: getMaterialInputSchema,
+  outputSchema: keyShotResultSchema,
+  annotations: readOnly,
+});
+
 export const applyMaterialTool = defineTool({
   name: "keyshot_apply_material",
   group: "Materials",
@@ -188,6 +252,39 @@ export const applyMaterialTool = defineTool({
   description:
     "Apply a KeyShot library material or local material file to a specific object, then save the edited scene.",
   inputSchema: applyMaterialInputSchema,
+  outputSchema: keyShotResultSchema,
+  annotations: writesOutput,
+});
+
+export const setMaterialParametersTool = defineTool({
+  name: "keyshot_set_material_parameters",
+  group: "Materials",
+  title: "Edit material CMF parameters",
+  description:
+    "Edit writable shader values such as #RRGGBB color and roughness in a new scene copy. Shared materials require explicit confirmation, even when located by object.",
+  inputSchema: setMaterialParametersInputSchema,
+  outputSchema: keyShotResultSchema,
+  annotations: writesOutput,
+});
+
+export const renameMaterialTool = defineTool({
+  name: "keyshot_rename_material",
+  group: "Materials",
+  title: "Rename a scene material",
+  description:
+    "Rename an existing material in a KeyShot scene and save the edited scene copy.",
+  inputSchema: renameMaterialSchema,
+  outputSchema: keyShotResultSchema,
+  annotations: writesOutput,
+});
+
+export const editMaterialGraphTool = defineTool({
+  name: "keyshot_edit_material_graph",
+  group: "Materials",
+  title: "Edit a material node graph",
+  description:
+    "Edit a material graph in one pass and save a copy. When replacing the surface shader, reconnect root.surface in the same request before saving.",
+  inputSchema: editMaterialGraphInputSchema,
   outputSchema: keyShotResultSchema,
   annotations: writesOutput,
 });
@@ -225,6 +322,17 @@ export const setCameraTool = defineTool({
   annotations: writesOutput,
 });
 
+export const fitCameraTool = defineTool({
+  name: "keyshot_fit_camera",
+  group: "Cameras",
+  title: "Auto-frame a KeyShot camera",
+  description:
+    "Refit the active or a named perspective camera to the scene's world-space bounding box for a target aspect ratio and edge padding, then save the edited scene copy.",
+  inputSchema: fitCameraSchema,
+  outputSchema: keyShotResultSchema,
+  annotations: writesOutput,
+});
+
 export const listCameraPresetsTool = defineTool({
   name: "keyshot_list_camera_presets",
   group: "Cameras",
@@ -252,7 +360,7 @@ export const setEnvironmentTool = defineTool({
   group: "Scene editing",
   title: "Set the KeyShot environment",
   description:
-    "Select an environment by library name or local file, optionally change brightness and rotation, and save the edited scene.",
+    "Select and verify a scene environment by name or a local lighting file, adjust brightness, rotation or background color, and save a copy.",
   inputSchema: setEnvironmentSchema,
   outputSchema: keyShotResultSchema,
   annotations: writesOutput,
@@ -274,17 +382,26 @@ export const TOOL_CATALOG = [
   productRenderTool,
   inspectSceneTool,
   listCamerasTool,
+  listEnvironmentsTool,
   previewRenderTool,
   syncSavedSceneTool,
   renderTool,
   renderQueueTool,
   batchRenderTool,
   renderAllCamerasTool,
+  renderVariantsTool,
   importModelTool,
+  setVisibilityTool,
+  listMaterialsTool,
+  getMaterialTool,
   applyMaterialTool,
+  setMaterialParametersTool,
+  renameMaterialTool,
+  editMaterialGraphTool,
   listMaterialPresetsTool,
   applyMaterialPresetTool,
   setCameraTool,
+  fitCameraTool,
   listCameraPresetsTool,
   applyCameraPresetTool,
   setEnvironmentTool,

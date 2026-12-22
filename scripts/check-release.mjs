@@ -8,6 +8,8 @@ const pkg = readJson("../package.json");
 const server = readJson("../server.json");
 const glama = readJson("../glama.json");
 const lobe = readJson("../lhm.plugin.json");
+const plugin = readJson("../.claude-plugin/plugin.json");
+const marketplace = readJson("../.claude-plugin/marketplace.json");
 const versionSource = readText("../src/version.ts");
 const readmeSource = readText("../README.md");
 const skillSource = readText("../skills/keyshot-mcp/SKILL.md");
@@ -35,6 +37,9 @@ const versions = [
   builtVersion,
   skillVersion,
   lobe.version,
+  plugin.version,
+  marketplace.metadata?.version,
+  marketplace.plugins?.[0]?.version,
 ];
 
 if (expected && versions.some((version) => version !== expected)) {
@@ -56,15 +61,18 @@ if (
 }
 if (
   lobe.identifier !== "truman-t3-keyshot-mcp" ||
-  lobe.tools?.length !== 19 ||
+  lobe.tools?.length !== TOOL_CATALOG.length ||
   lobe.resources?.length !== 1 ||
-  lobe.prompts?.length !== 1
+  lobe.prompts?.length !== 2
 ) {
   throw new Error(
     "lhm.plugin.json must describe the claimed listing and all public capabilities.",
   );
 }
+if (plugin.mcpServers?.keyshot?.args?.at(-1) !== `keyshot-mcp@${pkg.version}`)
+  throw new Error("The Claude plugin must use the matching npm version.");
 for (const required of [
+  ".claude-plugin",
   "skills",
   "docs",
   "glama.json",
@@ -124,10 +132,10 @@ validateReleaseReadiness(
   process.argv.includes("--ready"),
 );
 if (
-  TOOL_CATALOG.length !== 19 ||
-  new Set(TOOL_CATALOG.map((tool) => tool.name)).size !== 19
+  TOOL_CATALOG.length !== 28 ||
+  new Set(TOOL_CATALOG.map((tool) => tool.name)).size !== TOOL_CATALOG.length
 ) {
-  throw new Error("The release must contain 19 unique MCP tools.");
+  throw new Error("The release must contain 28 unique MCP tools.");
 }
 if (!TOOL_CATALOG.some((tool) => tool.name === "keyshot_preview_render")) {
   throw new Error("keyshot_preview_render is missing from the tool catalog.");

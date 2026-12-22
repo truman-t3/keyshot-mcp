@@ -4,6 +4,20 @@ All notable changes to KeyShot MCP are documented in this file.
 
 ## [Unreleased]
 
+## [1.1.0] - Pending / 尚未发布
+
+- Compare finishes and lighting across cameras in one batch. Inspect and edit scene materials and shader connections, rename materials, hide parts, fit a camera, and set a solid background on a scene copy.
+- 一次批量渲染多套配色、灯光和机位。在场景副本中检查和编辑材质参数及节点连接、重命名材质、隐藏部件、自动取景或设置纯色背景。
+- The 19 existing tools remain available. Nine new tools and a CMF prompt extend the saved-scene workflow. A Claude Code plugin manifest is included for the npm release.
+- 保留原有 19 个工具，新增 9 个工具和 CMF 提示词，仍基于已保存的场景工作。随附指向对应 npm 版本的 Claude Code 插件配置。
+- Verify environment changes before saving or rendering. A specified solid color is visible in PNGs and previews by default. Use `transparentBackground` to override the output alpha setting.
+- 保存和出图前核对环境切换结果。指定的纯色背景默认在 PNG 和预览中可见，可用 `transparentBackground` 控制透明通道。
+- Replace the surface shader in one edit. A disconnected material root blocks the save. Variant reports account for every camera, even when a preset is missing or the batch stops early.
+- 可在一次编辑中更换表面着色器，未重新连接时不保存副本。预设缺失或批量任务提前停止时，仍逐机位列出成功、失败和跳过的结果。
+- Inspect all parts linked to a material before editing. Changing shared parameters, shader graphs or material names requires explicit confirmation, including parameter edits in a batch.
+- 编辑前可查看共用材质的部件清单。修改共享材质的参数、节点或名称时需要明确确认，批量配色中的每项参数修改也遵循这一规则。
+- Stage and check each render before publishing it to the output path. A timeout during a frame leaves earlier views and the previous image at that path intact.
+- 每张图先写入临时文件并检查。中途超时时，已完成的机位和当前路径下原有的图片都会保留。
 - Update the MCP server and client libraries to 2.4.0 and check that both current and legacy clients receive the same tool list and matching JSON text and structured results.
 - 将 MCP 服务端和客户端库升级至 2.4.0，检查新旧客户端能否获取相同的工具列表，以及 JSON 文本与结构化结果是否一致。
 - Pin the development-only `cross-spawn` dependency to 7.1.2 to address Windows security advisories. It is not a runtime dependency of the npm package.
@@ -230,7 +244,8 @@ independent user trials were not performed.
 
 - Documented that scene metadata and preview images may be sent by an MCP client to its configured model provider.
 
-[Unreleased]: https://github.com/truman-t3/keyshot-mcp/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/truman-t3/keyshot-mcp/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/truman-t3/keyshot-mcp/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/truman-t3/keyshot-mcp/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/truman-t3/keyshot-mcp/compare/v0.13.5...v1.0.0
 [0.13.5]: https://github.com/truman-t3/keyshot-mcp/compare/v0.13.1...v0.13.5

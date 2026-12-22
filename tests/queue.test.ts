@@ -33,6 +33,24 @@ const jobs: RenderJob[] = [
 ];
 
 describe("runRenderQueue", () => {
+  it("keeps transparency decisions specific to each job", async () => {
+    const received: unknown[] = [];
+    await runRenderQueue(
+      config,
+      [
+        { ...jobs[0], transparentBackground: false },
+        { ...jobs[1], transparentBackground: true },
+        jobs[2],
+      ],
+      {},
+      async (_, request) => {
+        received.push(request.transparentBackground);
+        return ok([]);
+      },
+    );
+    expect(received).toEqual([false, true, undefined]);
+  });
+
   it("runs every job when all succeed", async () => {
     const runFn = vi.fn(async (_c, req) => ok([`${(req as any).outputPath}`]));
     const result = await runRenderQueue(config, jobs, {}, runFn);

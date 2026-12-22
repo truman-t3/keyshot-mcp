@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  Inspect a saved scene, adjust selected materials and cameras, review a preview, and render a scene copy.<br>
-  检查已保存的场景，调整指定对象的材质和相机，先看预览，再从副本出图。
+  Start with a model or a saved scene. Preview changes to materials and camera angles, then render from a copy.<br>
+  导入模型或打开已保存的场景，先预览材质和机位的变化，再用场景副本出图。
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tools-19-55E6A5" alt="19 MCP tools">
+  <img src="https://img.shields.io/badge/tools-28-55E6A5" alt="28 MCP tools">
   <img src="https://img.shields.io/badge/KeyShot-14.1_tested-00AEEF" alt="KeyShot 14.1 tested">
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 20 or newer">
   <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&amp;logoColor=white" alt="TypeScript 5.9">
@@ -43,117 +43,91 @@
   <strong>如果它改善了你的 KeyShot 工作流，欢迎点一个 Star，让更多设计师发现这个项目。</strong>
 </p>
 
-> [!IMPORTANT]
-> **Saved scenes, not realtime GUI control.** KeyShot MCP runs headless on the same
-> computer as KeyShot. It does not read unsaved edits or control the open KeyShot window.
-> **处理已保存的场景，不是实时 GUI 控制。** 服务在本机后台运行 KeyShot，不能读取窗口中尚未保存的修改。
->
-> **Client Agent and privacy.** The Agent in your MCP client receives scene information
-> and previews returned by tools. Depending on the client's implementation and settings,
-> these results may be sent to its configured model provider. KeyShot MCP itself does
-> not upload them. Review [privacy and security](SECURITY.md) before confidential work.
->
-> **客户端 Agent 与隐私。** MCP 客户端中的 Agent 会接收工具返回的场景信息和预览；
-> 这些内容可能根据客户端的实现与配置发送给其所选模型服务。KeyShot MCP 本身不主动上传这些内容。
-> 保密项目请先阅读[隐私与安全说明](SECURITY.md)。
-
 ## From a Request to a Render / 一句话到出图
 
-After setup, describe the change to your Agent. It uses KeyShot MCP to perform
-the work on a saved scene copy; you review the preview before final output.
-完成安装后，直接向 Agent 描述需求。它通过 KeyShot MCP 处理已保存场景的副本，
-你看过预览、确认效果后，再正式出图。
-
-> **“Change the lantern's metal to brushed steel, keep the glass unchanged, and show me a preview. Once I approve, export the image and a scene copy.”**
+> **“Switch the lantern from brass to brushed steel. Keep the glass as it is and show me a preview. Once I approve, export a PNG and a scene copy.”**
 >
-> **“把灯具的金属换成拉丝钢，玻璃保持不变，先给我看预览。确认后输出图片和场景副本。”**
+> **“把灯具的黄铜换成拉丝钢，玻璃保持不变。先给我看预览，确认后再导出 PNG 和场景副本。”**
 
 <picture>
   <source media="(max-width: 600px)" srcset="assets/workflow-mobile.svg">
   <img src="assets/workflow.svg" alt="需求 → Agent 确认对象和材质 → KeyShot 修改副本 → 查看预览 → 确认后输出 PNG 与 .bip；Request → Check → Edit copy → Preview → Export" width="1160">
 </picture>
 
-Not happy with the preview? Ask for another adjustment before exporting.
-预览不满意，可以继续说“再调整一下”；原始场景不覆盖，最终文件写入配置的输出目录。
-
 ## Product Demo / 产品实测
 
 <p align="center">
-  <img src="assets/demo/lantern/brass.png" alt="Brass / 黄铜外观：修正透明玻璃的灯具" width="420">
-  <img src="assets/demo/lantern/steel.png" alt="Brushed steel / 拉丝钢外观：仅替换金属对象，保持玻璃不变" width="420">
+  <img src="assets/demo/lantern/brass.png" alt="Lantern with a brass finish / 黄铜灯具" width="420">
+  <img src="assets/demo/lantern/steel.png" alt="Same lantern with a brushed steel finish / 同一盏灯换成拉丝钢" width="420">
 </p>
 
 <p align="center"><strong>Brass / 黄铜外观 · Brushed steel / 拉丝钢外观</strong></p>
 
-**One selected object, two finishes.** Both images were rendered in KeyShot 14.1
-at 1440 × 1080, 64 samples, with the same camera and environment. The glass was
-explicitly corrected before the comparison; only the metal changed between images.
+Only the metal finish changes. Both KeyShot 14.1 renders use the same glass,
+camera and lighting at 1440 × 1080 and 64 samples.
 
-**同一个对象，两种材质方案。** 两张图采用相同相机、环境及 1440 × 1080、64 samples
-参数，由 KeyShot 14.1 实测生成。先修正导入的玻璃，再仅替换金属对象，玻璃保持不变。
+两张图均由 KeyShot 14.1 渲染，分辨率 1440 × 1080，采样 64 次。
+玻璃、机位和光照保持一致，只替换了金属材质。
 
-Model: [Lantern 01](https://polyhaven.com/a/Lantern_01) by **Rajil Jose Macatangay**,
-from **Poly Haven**, licensed under [CC0](https://polyhaven.com/license).
-These are local KeyShot renders, not Poly Haven website previews.
-模型来源、作者与 CC0 许可如上；展示图为本地渲染，不是网站官方预览图。
+Model / 模型：[Lantern 01](https://polyhaven.com/a/Lantern_01) · Rajil Jose Macatangay · Poly Haven · [CC0](https://polyhaven.com/license)
 
-[Reproduce the workflow / 复现演示](examples/lantern-demo/README.md) ·
+[Reproduce the demo / 复现演示](examples/lantern-demo/README.md) ·
 [Asset credits / 素材说明](assets/demo/lantern/ATTRIBUTION.md)
+
+> [!NOTE]
+> **Privacy / 隐私** · KeyShot renders locally. When the Agent in your MCP client
+> calls a tool, the client may send tool results, scene metadata and previews to
+> its model provider, depending on your settings.
+>
+> 渲染在本机完成。MCP 客户端中的 Agent 调用工具时，客户端可能根据设置将工具结果、场景信息和预览图发送给模型服务。
+> [Privacy and security / 隐私与安全](SECURITY.md)
 
 ## English
 
 ### What You Can Do
 
-- **Prepare a product shot:** import a model or open a scene, configure selected
-  materials, camera and environment, save a copy and render in one KeyShot process.
-- **Review before final output:** return a PNG to the Agent for composition,
-  material and lighting feedback. Design decisions stay with the user.
-- **Continue from a save:** detect saved `.bip` changes, copy the scene and preview
-  it without reading the active GUI session.
-- **Render multiple views:** discover all saved cameras, select particular cameras,
-  or queue different scenes for sequential rendering.
+- **Render a product:** import a model, set materials, camera and lighting, then save a scene copy and render in one pass.
+- **Review a shot:** ask your Agent for a PNG preview to compare finishes or adjust framing.
+- **Pick up where you left off:** save in KeyShot, then ask your Agent to sync the latest `.bip` to a working copy.
+- **Render a series:** choose saved cameras, render all views or queue several scenes.
 
 ### Quick Start
 
-**Requirements:** Node.js 20+, an MCP-compatible client, and a locally installed,
-licensed KeyShot edition with headless scripting. **Windows 11 + KeyShot Studio
-2025 / KeyShot 14.1 is tested.** Other systems and KeyShot versions are not verified.
-KeyShot software, licenses and library assets are not included.
+You'll need Node.js 20+, an MCP client and a licensed local installation of KeyShot
+with headless scripting. Tested on **Windows 11 with KeyShot Studio 2025 (14.1)**.
+See [tested configurations](docs/INTERNAL-ACCEPTANCE.md) for details.
 
-<!-- release-version: 1.0.1 -->
+<!-- release-version: 1.1.0 -->
+<!-- release-status: pending -->
 
-**Version 1.0.1** keeps all 19 tools, rejects invalid render-camera selections
-instead of silently using the active view, and returns the resolved material
-preset name. The preview guide explains how to preserve framing and check image
-display. Use the pinned commands below once [npm lists 1.0.1](https://www.npmjs.com/package/keyshot-mcp/v/1.0.1).
-See the [changelog](CHANGELOG.md), [upgrade notes](docs/UPGRADING.md) and
-[tested scope](docs/INTERNAL-ACCEPTANCE.md).
+> **1.1.0 is not published yet.** Build from source to try the 28 tools. The npm examples below apply after release.
+
+[Stable npm / 当前正式版](https://www.npmjs.com/package/keyshot-mcp) ·
+[Changelog](CHANGELOG.md) · [Upgrading](docs/UPGRADING.md)
 
 #### Ask Your Agent to Install
 
-Send this to an Agent that can edit your client's MCP configuration:
+Send this to an Agent that can configure your MCP client:
 
 ```text
-Install KeyShot MCP 1.0.1 in my MCP client using npx -y keyshot-mcp@1.0.1.
-Find the full path of my local keyshot_headless.exe and set KEYSHOT_HEADLESS_EXE.
-Keep the default Documents/KeyShot MCP Outputs folder and external outputs disabled.
-Use my client's configuration format, restart or reload it, and run keyshot_status.
-Explain failed checks in plain language. Do not request or upload license keys.
-Do not upload or publish my scenes or retained render files.
-Before showing confidential scene metadata or previews to a model service, ask me first.
+Install KeyShot MCP with npx -y keyshot-mcp@1.1.0 in my MCP client.
+Find keyshot_headless.exe and set KEYSHOT_HEADLESS_EXE to its full path.
+Keep outputs in Documents/KeyShot MCP Outputs and external outputs disabled.
+Reload the client, run keyshot_status and explain how to fix any failed checks.
+Do not request or upload license keys. Do not upload or publish my scenes or renders.
+Ask before sharing confidential scene details or previews with a model provider.
 ```
 
 #### Configure It Yourself
 
-This is a generic `mcpServers` JSON example. Use your client's configuration format
-and replace the executable path with the actual path on your computer.
+Adapt this `mcpServers` example to your client and replace the executable path with your own.
 
 ```json
 {
   "mcpServers": {
     "keyshot": {
       "command": "npx",
-      "args": ["-y", "keyshot-mcp@1.0.1"],
+      "args": ["-y", "keyshot-mcp@1.1.0"],
       "env": {
         "KEYSHOT_HEADLESS_EXE": "C:/Program Files/KeyShot Studio/bin/keyshot_headless.exe"
       }
@@ -162,13 +136,14 @@ and replace the executable path with the actual path on your computer.
 }
 ```
 
-Restart the client, run `keyshot_status`, and check for `ready: true`. It verifies
-the executable, output access, bridge, presets and a minimal KeyShot startup.
+Reload your client and run `keyshot_status`. Look for `ready: true`.
+If a check fails, follow the suggestions for the executable, output folder, bridge,
+presets or KeyShot startup.
 
 <details>
 <summary>Global npm installation or source build</summary>
 
-**Global:** run `npm install -g keyshot-mcp@1.0.1`, then use `keyshot-mcp` as the
+**Global:** run `npm install -g keyshot-mcp@1.1.0`, then use `keyshot-mcp` as the
 client command with no `npx` arguments. Keep the same environment settings.
 
 **Source:**
@@ -190,62 +165,71 @@ The checked-out source can be newer than npm. Client examples are in [`examples`
 #### Preview Before Rendering
 
 ```text
-Inspect C:\projects\speaker.bip and show a preview. Describe framing or material
-problems, but wait for approval before editing or producing a final render.
+Preview C:\projects\speaker.bip. Suggest changes to the framing and materials.
+Wait for my approval before editing or rendering the final image.
 ```
 
-Recommended sequence: **check status → inspect → preview → discuss → approve → render**.
-`keyshot_preview_render` embeds a PNG and deletes its temporary file after reading.
-Provide `outputPath` only when a saved image is needed.
+Match the preview to the final aspect ratio: try `640x480` for a `1440x1080`
+render. Saved cameras keep their framing, so preview again if you switch to
+`1920x1080` to check for cropping.
 
-Choose the final aspect ratio before reviewing the preview. For example, use
-`640x480` to review a `1440x1080` output; switching that scene to `1920x1080` may
-crop its saved framing. Existing-scene cameras are not automatically refitted.
-If the ratio changes, preview again before rendering the approved scene.
-
-`imageEmbedded: true` means the response contains an MCP image, not that the
-client displayed it. Expand tool details if needed. If inline images are unavailable,
-request a new safe `.png` `outputPath` and open that saved file in the client or a
-local image viewer. Temporary previews are deleted; do not reuse their paths or
-upload the image to another service just to display it.
+**Can't see the preview?** Expand the tool details. If `imageEmbedded: true`,
+`keyshot_preview_render` returned a PNG even if the client didn't display it.
+Temporary previews are deleted after reading. To keep one, ask for another preview
+with `outputPath` set to `speaker-preview.png` and open it in the output folder.
 
 #### Make a Product Render
 
 ```text
-Import C:\models\speaker.obj, center it and place it on the ground. Use Isometric,
-save a scene copy and show a preview first. If the framing clips the model, propose
-a camera adjustment before rendering the approved scene at standard quality.
+Import C:\models\speaker.obj, center it on the ground and use the Isometric view.
+Save a scene copy and render a standard-quality PNG.
 ```
 
-`keyshot_product_render` accepts one model or one saved scene. New models use import
-composition options by default; existing scenes keep their setup unless changes
-are requested. In 1.0.0, standard-view cameras for new models without
-a base scene fit the world-space scene bounds to the render aspect ratio, with
-10% edge padding. Explicit distance, absolute camera coordinates and base scenes
-keep their framing. This includes all scene geometry, not just the main product;
-review a preview before final rendering.
+`keyshot_product_render` takes a model or a saved scene. For new models, standard
+views fit all geometry to the output aspect ratio with 10% padding. A base scene,
+explicit distance or absolute camera position skips this automatic framing.
+Saved scenes keep their settings unless you request changes.
 
 #### Compare Materials on One Object
 
 ```text
-Inspect the saved scene and list material presets. Identify the metal object,
-change only that object to Brushed Steel in a scene copy, keep the glass unchanged,
-and show a preview before final rendering.
+List the material presets and find the metal part of the lantern.
+Apply Brushed Steel to that part in a copy. Keep the glass unchanged and show me a preview.
 ```
 
-Use the returned `objectPath` when names repeat. Material names depend on the local
-KeyShot library; do not invent them. See [material rules](docs/MATERIALS.md).
+For objects with the same name, use the `objectPath` from `keyshot_inspect_scene`.
+Choose a preset or a material from your local KeyShot library. [Material guide](docs/MATERIALS.md)
+
+#### Compare Finishes Across Cameras
+
+```text
+Show the housing in its original finish and a matte blue (#2B3A42).
+Keep the glass and lighting unchanged. Preview both the front and hero views.
+```
+
+Use `keyshot_cmf_materials` to plan the finishes. `keyshot_render_variants`
+starts each one from the same saved scene. Two finishes and two cameras give
+four images. For a different aspect ratio, use `keyshot_fit_camera` on a copy.
+[Try four finishes on the lantern](examples/lantern-demo/README.md#four-finishes-two-cameras)
+
+The report lists each finish and camera separately. If one preset is missing,
+the other finishes still render by default. Set `continueOnError: false` to
+stop after a failure and mark remaining views as skipped.
+
+**Changing one part?** An object path identifies the part, but its material
+may also be used elsewhere. Check `usage.objects` in `keyshot_get_material`.
+For one part, assign it a separate material first. To change all linked parts,
+confirm the list and set `allowSharedMaterial: true` on that edit only.
 
 #### Continue After Saving in KeyShot
 
 ```text
-I saved my scene in C:\projects\speaker. Sync the newest .bip in that folder,
-show me a preview and do not overwrite the original.
+I just saved my scene in C:\projects\speaker. Sync the latest .bip and preview a copy.
 ```
 
-`keyshot_sync_saved_scene` accepts a file or one project folder. Reuse the previous
-fingerprint on later calls; unchanged saves return `changed: false` without another
-copy or render. It is explicit sync, not automatic background monitoring.
+Call `keyshot_sync_saved_scene` with a file or folder after each save.
+Pass the last `fingerprint` as `previousFingerprint` to skip duplicate work:
+unchanged content returns `changed: false` without copying or rendering again.
 
 #### Render All Cameras
 
@@ -273,6 +257,14 @@ environment to 45 degrees, save a scene copy and show a preview.
 ```
 
 Use `keyshot_set_camera` and `keyshot_set_environment` for focused changes.
+Choose an exact scene environment name from `keyshot_list_environments`.
+If KeyShot cannot confirm the change, the affected view won't render.
+
+**White background or transparent PNG?** Use `backgroundColor: "#FFFFFF"`
+for a white background. Set `transparentBackground: true` for a cutout PNG,
+or `false` to include the background in the preview and final image.
+Without a specified color or override, existing scenes keep KeyShot's alpha setting.
+[How saved copies remember a solid background](docs/UPGRADING.md)
 
 ### Render Quality
 
@@ -282,30 +274,29 @@ Use `keyshot_set_camera` and `keyshot_set_environment` for focused changes.
 | `standard` | 1920 × 1080 |      64 | Default product-render quality  |
 | `final`    | 3840 × 2160 |     256 | High-resolution output          |
 
-Explicit dimensions and samples override presets. `maxTimeSeconds` switches to
-time-based rendering and cannot be combined with explicit `samples`.
-`fieldOfView` and `focalLength` are mutually exclusive; camera `position` and
-`lookAt` must be supplied together. A quality preset does not guarantee the final look.
-Lower-level rendering tools keep their existing defaults when `qualityPreset` is omitted.
+Override individual settings with `width`, `height` or `samples`. For a time limit,
+use `maxTimeSeconds` instead of `samples`. Only `keyshot_product_render` defaults
+to `standard`; other render tools keep their own defaults.
+
+For the lens, choose `fieldOfView` or `focalLength`. To position the camera,
+supply both `position` and `lookAt`.
 
 ### Tool Reference
 
-Start with review and product rendering. The other tools provide focused control;
-full parameters come from the [generated catalog](docs/TOOLS.md).
+[All 28 tools and their parameters](docs/TOOLS.md)
 
-| Group                            | Tools                                                                                                      |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Diagnose and review / 诊断与检查 | `keyshot_status`, `keyshot_inspect_scene`, `keyshot_preview_render`, `keyshot_sync_saved_scene`            |
-| Product workflow / 产品流程      | `keyshot_product_render`                                                                                   |
-| Import and save / 导入与保存     | `keyshot_import_model`, `keyshot_save_scene`                                                               |
-| Materials / 材质                 | `keyshot_list_material_presets`, `keyshot_apply_material_preset`, `keyshot_apply_material`                 |
-| Cameras / 相机                   | `keyshot_list_cameras`, `keyshot_list_camera_presets`, `keyshot_apply_camera_preset`, `keyshot_set_camera` |
-| Environment / 环境               | `keyshot_set_environment`                                                                                  |
-| Rendering / 渲染                 | `keyshot_render`, `keyshot_batch_render`, `keyshot_render_all_cameras`, `keyshot_render_queue`             |
+| Group                            | Tools                                                                                                                                                                                                                                     |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Diagnose and review / 诊断与检查 | `keyshot_status`, `keyshot_inspect_scene`, `keyshot_preview_render`, `keyshot_sync_saved_scene`                                                                                                                                           |
+| Product workflow / 产品流程      | `keyshot_product_render`                                                                                                                                                                                                                  |
+| Scene editing / 场景编辑         | `keyshot_import_model`, `keyshot_set_visibility`, `keyshot_save_scene`                                                                                                                                                                    |
+| Materials & CMF / 材质与 CMF     | `keyshot_list_materials`, `keyshot_get_material`, `keyshot_apply_material`, `keyshot_set_material_parameters`, `keyshot_rename_material`, `keyshot_edit_material_graph`, `keyshot_list_material_presets`, `keyshot_apply_material_preset` |
+| Cameras / 相机                   | `keyshot_list_cameras`, `keyshot_list_camera_presets`, `keyshot_apply_camera_preset`, `keyshot_set_camera`, `keyshot_fit_camera`                                                                                                          |
+| Environment / 环境               | `keyshot_list_environments`, `keyshot_set_environment`                                                                                                                                                                                    |
+| Rendering / 渲染                 | `keyshot_render`, `keyshot_batch_render`, `keyshot_render_all_cameras`, `keyshot_render_variants`, `keyshot_render_queue`                                                                                                                 |
 
-The server also provides a product-render MCP Prompt and a workflow MCP Resource.
-The bundled [Agent Skill](skills/keyshot-mcp/SKILL.md) covers setup, diagnosis and
-safe tool selection. These are separate interfaces, not extra render tools.
+Use the product-render and CMF Prompts to plan a render or compare finishes.
+The workflow Resource and [Agent Skill](skills/keyshot-mcp/SKILL.md) cover setup and tool selection.
 
 ### Camera and Material Presets
 
@@ -313,10 +304,10 @@ The bundled camera presets are **Front, Back, Left, Right, Top, Bottom and Isome
 Custom camera JSON supports a `standardView` or absolute `position`, `lookAt` and
 optional `up`. Both object and array formats are supported; see the [preset files](presets).
 
-Material presets reference a local KeyShot library name or material file, not bundled
-proprietary materials. The server only reads preset JSON; it does not edit it.
-Use `KEYSHOT_CAMERA_PRESETS` and `KEYSHOT_MATERIAL_PRESETS` for custom files.
-See [material assignment and error guidance](docs/MATERIALS.md).
+Material presets point to names or files in your local KeyShot library.
+To customize either set, point `KEYSHOT_CAMERA_PRESETS` or `KEYSHOT_MATERIAL_PRESETS`
+at your JSON file. KeyShot MCP reads the file but does not edit it.
+[Material setup and troubleshooting](docs/MATERIALS.md)
 
 ### Configuration and Safety
 
@@ -330,56 +321,43 @@ See [material assignment and error guidance](docs/MATERIALS.md).
 | `KEYSHOT_MATERIAL_PRESETS`       | bundled JSON                           | Custom material references                               |
 | `KEYSHOT_LICENSE_ARGS`           | empty                                  | Optional launch arguments; diagnostics never echo values |
 
-Inputs can come from any trusted local path. Output traversal and symlink/junction
-escapes are rejected by default. Automatically named product outputs use `-2`,
-`-3`, etc. on collision; explicit paths are not silently renamed. Writing tools reject
-existing files by default. Set `overwrite: true` only to replace a distinct output
-intentionally; it never permits replacing this request's input scene, model, material
-or environment, including linked aliases. Preview and saved-scene sync never overwrite.
-Keep scene and image destinations separate. Prefer scene copies.
-KeyShot headless tasks run sequentially within each server instance to reduce
-license and file conflicts; this does not coordinate separate MCP server processes.
-
-Processing is local. When an Agent in your MCP client uses these tools, **the client
-may send tool results, scene metadata and preview images to its selected model provider**,
-depending on the client's implementation and settings. KeyShot MCP itself does not
-upload these results. Review privacy settings before confidential work. No license
-bypass or arbitrary Python execution is provided. See [Security](SECURITY.md).
+- **Files:** Open inputs from trusted local paths. By default, outputs stay under `KEYSHOT_OUTPUT_DIR`, including paths through symlinks and junctions.
+- **Naming:** Product renders add `-2`, `-3`, etc. to generated names on conflict. Choose separate paths for scenes and images. Explicit names stay as supplied.
+- **Overwriting:** Existing files are protected by default. `overwrite: true` can replace a separate output, never an input scene, model, material, environment or linked alias. Preview and sync always require new files.
+- **Queue:** Tasks run sequentially within each server instance. Separate instances have independent queues.
+- **Long renders:** The client may time out before KeyShot. Check the output folder before retrying, then run missing views in smaller batches. Each image is written to a temporary file and checked before it replaces an output.
+- **Confidential projects:** KeyShot MCP itself does not upload files. Review [what your client shares](SECURITY.md) before sending a preview to an Agent.
 
 ### Questions and Support
 
-**Can it edit the open KeyShot window?** No. Save the scene, then sync a copy.
-The experimental bridge kept Script Runner active and blocked interaction;
-the stable product does not ship it. [Technical explanation](docs/GUI-LIMITATIONS.md).
+**How do I use my latest KeyShot edits?** Save the scene, then ask your Agent to
+sync a copy. KeyShot MCP reads saved files in the background rather than controlling
+the open window. A live script blocked the interface during testing.
+[Why use saved scenes?](docs/GUI-LIMITATIONS.md)
 
-**Does newer MCP support mean ChatGPT Events or GUI support?** No. The stable stdio
-server supports `2026-07-28` and legacy `2025-11-25` clients. Authenticated remote
-Events delivery is separate and not released. See [upgrade notes](docs/UPGRADING.md).
+**Which MCP clients are supported?** The local stdio server supports
+`2026-07-28` and `2025-11-25`. Remote ChatGPT Events are outside this release.
+[Compatibility notes](docs/UPGRADING.md)
 
-**What if setup, materials or rendering fail?** Run `keyshot_status`, read its failed
-checks and suggestions, verify local material names and try a small preview.
-Do not treat a tool error as a completed change.
+**What if a render fails?** Check `keyshot_status` and its suggestions, verify
+the camera and material names, then retry with a small preview.
 
 - Installation and usage: [Discussions](https://github.com/truman-t3/keyshot-mcp/discussions).
 - Reproducible errors: [Bug report](https://github.com/truman-t3/keyshot-mcp/issues/new?template=bug-report.yml).
 - Workflow requests: [Feature request](https://github.com/truman-t3/keyshot-mcp/issues/new?template=feature-request.yml).
 - Vulnerabilities: [Private reporting](https://github.com/truman-t3/keyshot-mcp/security/advisories/new).
 
-Read [Support](SUPPORT.md) before sharing logs. Never post private scenes, customer
-models, credentials, license information or confidential renders publicly.
+[Before sharing logs](SUPPORT.md), remove credentials and license details. Keep
+private scenes, client models and confidential renders out of public reports.
 
 ### Development and Roadmap
 
-See [Contributing](CONTRIBUTING.md) for setup and checks. CI covers Windows/Ubuntu
-and Node.js 20/24; Linux CI does not establish KeyShot-on-Linux support.
-The generated cube remains an automated smoke-test fixture. Run `npm run smoke:keyshot`
-only with a supported, licensed local KeyShot installation.
-Development checkouts can also run `pnpm run smoke:keyshot:acceptance` for the
-representative MCP regression described in the [internal acceptance record](docs/INTERNAL-ACCEPTANCE.md).
+[Contributing](CONTRIBUTING.md) covers setup and CI (Windows and Ubuntu, Node.js 20 and 24).
+For local KeyShot checks, run `npm run smoke:keyshot` with the bundled test cube or
+`pnpm run smoke:keyshot:acceptance` for the [MCP workflow test](docs/INTERNAL-ACCEPTANCE.md).
 
-Next priorities: real validation on more KeyShot releases and macOS, and further lens
-controls when stable headless APIs are available. GUI control requires a supported
-non-blocking integration, not a persistent blocking script.
+Next: test additional KeyShot versions and macOS, and expand lens controls as
+headless APIs become available.
 
 ### License and Independence
 
@@ -395,47 +373,44 @@ Community conduct is covered by [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ### 核心特点
 
-- **把需求变成出图流程：** 一个工具串联导入或打开场景、指定对象材质、相机、环境、保存副本和渲染。
-- **先看预览再决定：** PNG 直接返回给 Agent，用于讨论构图、材质与光线，不替代设计判断。
-- **接着已保存的文件工作：** 检测 `.bip` 保存变化，同步副本，不读取 GUI 中未保存的编辑。
-- **一次输出多个视角：** 自动读取全部相机，也能选择部分相机或顺序处理多个场景。
+- **产品出图：** 导入模型，设置材质、相机和光照，保存场景副本并渲染。
+- **预览效果：** 让 Agent 返回 PNG，对比材质或调整构图。
+- **同步场景：** 在 KeyShot 中保存后，让 Agent 同步最新的 `.bip`，在副本上继续工作。
+- **批量渲染：** 选择部分或全部已保存的相机，也可以将多个场景加入队列。
 
 ### 快速开始
 
-需要 **Node.js 20+、支持 MCP 的客户端，以及本机已安装并合法授权、支持 headless 脚本的
-KeyShot**。已实测 **Windows 11 + KeyShot Studio 2025 / KeyShot 14.1**；其他系统和
-KeyShot 版本尚未实机验证。项目不包含 KeyShot、许可证或官方材质库。
+准备好 Node.js 20+、支持 MCP 的客户端，以及本机已授权、支持后台脚本（headless）的 KeyShot。
+实测环境为 **Windows 11 + KeyShot Studio 2025（14.1）**。详见[实测范围](docs/INTERNAL-ACCEPTANCE.md)。
 
-**版本 `1.0.1`：** 保留全部 19 个工具。指定的渲染相机无效时返回错误，不再改用当前视角；
-材质工具会返回解析后的预设名称。预览指南也补充了保持构图和确认图片显示的方法。
-[npm 上线 1.0.1](https://www.npmjs.com/package/keyshot-mcp/v/1.0.1) 后可使用下方安装命令。
-详见[更新记录](CHANGELOG.md)、[升级说明](docs/UPGRADING.md)和[实测范围](docs/INTERNAL-ACCEPTANCE.md)。
+> **1.1.0 尚未发布。** 体验 28 个工具请使用源码构建。以下 npm 命令在发布后使用。
+
+[Stable npm / 当前正式版](https://www.npmjs.com/package/keyshot-mcp) ·
+[更新记录](CHANGELOG.md) · [升级说明](docs/UPGRADING.md)
 
 #### 把安装交给 Agent
 
-将下面这段话发给能够修改客户端 MCP 配置的 Agent：
+把下面这段话发给能配置 MCP 客户端的 Agent：
 
 ```text
-请用 npx -y keyshot-mcp@1.0.1 将 KeyShot MCP 安装到我的 MCP 客户端。
-找到本机 keyshot_headless.exe 的完整路径，设置 KEYSHOT_HEADLESS_EXE。
-保留默认“文档/KeyShot MCP Outputs”输出目录，关闭外部输出。
-按这个客户端实际支持的格式配置，重启或重新加载后运行 keyshot_status。
-用普通设计师能理解的语言解释失败检查，不索取或上传许可证密钥。
-不要上传或发布我的场景或保留的渲染文件。
-如果要把保密场景的元数据或预览发送给模型服务，请先取得我的确认。
+请用 npx -y keyshot-mcp@1.1.0 在我的 MCP 客户端中安装 KeyShot MCP。
+找到本机 keyshot_headless.exe，把完整路径填入 KEYSHOT_HEADLESS_EXE。
+保留默认输出目录“文档/KeyShot MCP Outputs”，关闭外部输出。
+重新加载客户端，运行 keyshot_status。若有检查未通过，告诉我怎么修复。
+不要索取或上传许可证密钥，不要上传或发布我的场景或渲染文件。
+向模型服务发送保密场景信息或预览图前，请先征得我的同意。
 ```
 
 #### 手动配置
 
-下面是通用 `mcpServers` JSON 示例，不代表所有客户端都原样使用此格式。
-可执行文件路径需要换成本机实际路径。
+按客户端要求调整下面的 `mcpServers` 示例，将可执行文件路径换成本机实际路径。
 
 ```json
 {
   "mcpServers": {
     "keyshot": {
       "command": "npx",
-      "args": ["-y", "keyshot-mcp@1.0.1"],
+      "args": ["-y", "keyshot-mcp@1.1.0"],
       "env": {
         "KEYSHOT_HEADLESS_EXE": "C:/Program Files/KeyShot Studio/bin/keyshot_headless.exe"
       }
@@ -444,14 +419,14 @@ KeyShot 版本尚未实机验证。项目不包含 KeyShot、许可证或官方�
 }
 ```
 
-重启客户端，运行 `keyshot_status`，确认 `ready: true`。它检查可执行文件、输出目录
-权限、bridge、预设以及最小 KeyShot 启动过程。
+重新加载客户端，运行 `keyshot_status`。看到 `ready: true` 即可开始。
+若检查未通过，按返回的建议排查程序路径、输出目录权限、桥接脚本、预设或 KeyShot 启动问题。
 
 <details>
 <summary>全局 npm 安装或源码运行</summary>
 
-**全局安装：** 运行 `npm install -g keyshot-mcp@1.0.1`，客户端命令改成 `keyshot-mcp`，
-不再填写 `npx` 参数；环境变量保持一致。
+**全局安装：** 运行 `npm install -g keyshot-mcp@1.1.0`，将客户端命令从 `npx` 改为
+`keyshot-mcp`，清空参数，保留环境变量。
 
 **源码运行：**
 
@@ -462,8 +437,8 @@ pnpm install --frozen-lockfile
 pnpm run build
 ```
 
-客户端命令使用 `node`，参数填写 `dist/index.js` 的绝对路径。
-这会运行当前检出的源码，可能比 npm 已发布版本更新。示例位于 [`examples`](examples)。
+客户端命令填 `node`，参数填 `dist/index.js` 的绝对路径。
+源码可能比 npm 版本更新。参见[客户端配置示例](examples)。
 
 </details>
 
@@ -472,54 +447,66 @@ pnpm run build
 #### 先预览，再正式出图
 
 ```text
-检查 C:\projects\speaker.bip，给我看预览，说明构图或材质问题。
-先不要修改，也不要直接输出最终渲染，等我确认。
+给我看 C:\projects\speaker.bip 的预览，指出构图和材质可以改进的地方。
+等我确认后再修改和出图。
 ```
 
-推荐顺序：**状态检查 → 场景检查 → 预览 → 讨论 → 确认 → 正式渲染**。
-`keyshot_preview_render` 返回 PNG 后清理临时文件；需要保留图片时才填写 `outputPath`。
+预览和成图用相同的宽高比。比如要出 `1440x1080` 的图，可以先用 `640x480` 预览。
+已有场景的相机不会自动重新取景，改成 `1920x1080` 等更宽的画幅后，建议再看一次预览。
 
-预览前先确定最终宽高比。例如，`1440x1080` 的出图可用 `640x480` 预览；若改为
-`1920x1080`，原构图可能被裁切。已有场景的相机不会自动重新取景；比例改变后，应重新
-预览并确认，再渲染已批准的场景。
+**看不到预览图？** 先展开工具详情。若 `imageEmbedded: true` 但客户端仍未显示图片，
+说明 `keyshot_preview_render` 已返回 PNG。临时预览会在读取后删除。
+让 Agent 重新生成预览并将 `outputPath` 设为 `speaker-preview.png`，即可到输出目录打开图片。
 
-`imageEmbedded: true` 表示响应包含 MCP 图片，不代表客户端已显示。必要时展开工具
-详情；若客户端不支持内嵌图片，可要求另存到安全目录中的新 `.png` `outputPath`，
-再用客户端文件面板或本地图像查看器打开。临时预览会被删除，不复用其路径，也不为了
-显示图片而上传到其他服务。
-
-#### 一句话准备产品出图
+#### 一句话完成产品渲染
 
 ```text
-导入 C:\models\speaker.obj，居中贴地，用 Isometric 视角，保存副本，先给我看预览。
-如果画面裁切了模型，先提出相机调整建议；确认后再按标准质量渲染。
+导入 C:\models\speaker.obj，居中贴地，使用 Isometric 等轴测视角。
+保存场景副本，按标准质量渲染一张 PNG。
 ```
 
-`keyshot_product_render` 接受一个模型或一个已保存场景。新模型默认开启导入构图选项；
-已有场景没有明确要求时保留原有设置。1.0.0 中，不使用基础场景的新模型在
-标准视角下会按世界坐标包围盒和输出宽高比调整取景，四边预留 10% 空间；显式距离、
-绝对相机坐标和基础场景保留原有构图。包围盒包含场景全部几何体，不只主产品，正式出图
-前仍需检查预览。
+`keyshot_product_render` 可以从模型或已保存的场景出图。导入新模型时，标准视角按全部几何体和
+输出宽高比自动取景，四周留出 10% 的空间。使用基础场景、指定相机距离或绝对坐标时，
+会跳过自动取景。打开已有场景时，默认沿用原设置。
 
 #### 只改一个对象的材质
 
 ```text
-检查场景并列出材质预设，找出金属对象，只把这个对象改为 Brushed Steel。
-保持玻璃不变，保存副本，先展示预览，不要直接输出最终图。
+列出材质预设，找到灯具的金属部件。在场景副本中只把这部分换成 Brushed Steel，
+保留原来的玻璃材质，给我看预览。
 ```
 
-同名对象应使用检查结果中的 `objectPath`。材质名称以本机材质库为准，不凭空填写。
-具体规则见[材质应用说明](docs/MATERIALS.md)。
+遇到同名对象，用 `keyshot_inspect_scene` 返回的 `objectPath` 指定部件。
+可以选用预设或本机 KeyShot 材质库中的材质。[材质应用说明](docs/MATERIALS.md)
+
+#### 多机位对比配色
+
+```text
+对比外壳原色和哑光深蓝（#2B3A42），玻璃和灯光保持不变。
+每种配色各出一张正视图和一张主视角预览。
+```
+
+用 `keyshot_cmf_materials` 规划配色，再用 `keyshot_render_variants` 批量出图。
+每套方案都从同一份已保存的场景开始，两套配色、两个机位共输出四张图。
+更换画幅时，先用 `keyshot_fit_camera` 在副本中重新取景。
+[试试灯具的四套配色](examples/lantern-demo/README.md#四套配色两个机位)
+
+结果按配色和机位逐张列出。某套配色缺少预设时，默认继续渲染其他方案。
+如希望遇错即停，设置 `continueOnError: false`，后续未执行的机位会标为跳过。
+
+**只想改一个零件？** 对象路径能定位零件，但它的材质可能与其他部件共用。
+先查看 `keyshot_get_material` 返回的 `usage.objects`。只改一件时，先给它分配独立材质。
+确实要一起改时，核对部件清单后，只在对应的编辑项里设置 `allowSharedMaterial: true`。
 
 #### 从 KeyShot 最近一次保存继续
 
 ```text
-我已把场景保存在 C:\projects\speaker。同步这个文件夹里最新的 .bip，
-给我看预览，不要覆盖原场景。
+我刚在 C:\projects\speaker 里保存了场景。请同步最新的 .bip 文件，用副本生成预览。
 ```
 
-`keyshot_sync_saved_scene` 接受文件或一个项目文件夹。再次调用时复用上次内容指纹；
-没有新保存时返回 `changed: false`，不重复复制或渲染。它是显式同步，不是自动后台监控。
+每次保存后，用 `keyshot_sync_saved_scene` 指定文件或项目文件夹。
+下次同步时把上次返回的 `fingerprint` 填入 `previousFingerprint`。
+若内容未变，工具返回 `changed: false`，跳过复制和渲染。
 
 #### 渲染全部相机
 
@@ -547,6 +534,13 @@ pnpm run build
 ```
 
 使用 `keyshot_set_camera` 和 `keyshot_set_environment` 分别调整相机与环境。
+切换环境时，请使用 `keyshot_list_environments` 列出的场景环境名。
+如果无法确认切换成功，受影响的机位不会沿用旧环境出图。
+
+**白底图还是透明 PNG？** 用 `backgroundColor: "#FFFFFF"` 指定白底。
+需要透明 PNG 时，设置 `transparentBackground: true`；预览和成图都要显示背景时，设为 `false`。
+未指定底色或透明选项的原有场景沿用 KeyShot 的设置。
+[副本如何记住纯色背景](docs/UPGRADING.md)
 
 ### 渲染质量
 
@@ -556,19 +550,21 @@ pnpm run build
 | `standard` | 1920 × 1080 |   64 | 产品出图默认质量 |
 | `final`    | 3840 × 2160 |  256 | 高清输出         |
 
-显式宽高和采样会覆盖预设值。`maxTimeSeconds` 改用限时渲染，不能与显式 `samples`
-同时使用。`fieldOfView` 与 `focalLength` 互斥；`position` 与 `lookAt` 必须成对提供。
-效果仍需检查，不能把质量预设理解为“保证最终效果”。
-底层渲染工具未填写 `qualityPreset` 时，保留各自原有的默认行为。
+可用 `width`、`height`、`samples` 分别调整宽、高和采样数。
+按时间渲染时，用 `maxTimeSeconds` 代替 `samples`。
+`keyshot_product_render` 默认使用 `standard`，其他渲染工具保留各自的默认值。
+
+设置镜头时，视野角 `fieldOfView` 和焦距 `focalLength` 二选一。
+指定相机位置 `position` 时，同时提供观察点 `lookAt`。
 
 ### 工具参考
 
-19 个工具按任务分组列在上方[工具表](#tool-reference)，完整参数由代码自动生成在
-[工具目录](docs/TOOLS.md)。常用入口是 `keyshot_status`、`keyshot_inspect_scene`、
-`keyshot_preview_render`、`keyshot_sync_saved_scene` 和 `keyshot_product_render`。
+按任务浏览 [28 个工具](#tool-reference)，或查阅[完整参数](docs/TOOLS.md)。
+常用入口是 `keyshot_status`、`keyshot_inspect_scene`、`keyshot_preview_render`、
+`keyshot_sync_saved_scene` 和 `keyshot_product_render`。
 
-另有产品渲染 Prompt、工作流 Resource 和 [Agent Skill](skills/keyshot-mcp/SKILL.md)。
-它们用于指导流程，不是额外的渲染工具。无需记住全部名称，可直接描述设计需求。
+可用产品渲染和 CMF 提示词规划出图、对比配色。工作流 Resource 和 [Agent Skill](skills/keyshot-mcp/SKILL.md)
+为 Agent 提供安装和工具选择指引。
 
 ### 相机与材质预设
 
@@ -576,9 +572,9 @@ pnpm run build
 自定义相机 JSON 可填写 `standardView`，或绝对坐标 `position`、`lookAt` 与可选 `up`；
 支持对象和数组格式，参见[预设文件](presets)。
 
-材质预设引用本机 KeyShot 材质库名称或材质文件，不附带专有材质资源。
-服务只读取预设 JSON，不自动修改。自定义文件分别通过 `KEYSHOT_CAMERA_PRESETS`
-和 `KEYSHOT_MATERIAL_PRESETS` 配置，材质规则及错误处理见[材质应用说明](docs/MATERIALS.md)。
+材质预设引用本机 KeyShot 材质库中的名称或材质文件。
+通过 `KEYSHOT_CAMERA_PRESETS` 和 `KEYSHOT_MATERIAL_PRESETS` 指定自定义 JSON 文件。
+服务只读取预设，不自动修改文件。[材质设置与排错](docs/MATERIALS.md)
 
 ### 配置与安全
 
@@ -592,31 +588,23 @@ pnpm run build
 | `KEYSHOT_MATERIAL_PRESETS`       | 内置 JSON                                  | 自定义材质引用                       |
 | `KEYSHOT_LICENSE_ARGS`           | 空                                         | 可选启动参数，诊断不回显内容         |
 
-输入可以来自任意可信本地路径。默认拒绝越界路径及软链接/目录联接逃逸。
-产品工具自动命名的输出重名时使用 `-2`、`-3` 等编号，显式路径不被静默改名。
-写入工具默认拒绝覆盖已有文件。只有确实要替换另一个输出文件时才设置
-`overwrite: true`；即使开启，也不能覆盖本次调用的输入场景、模型、材质或环境文件，
-包括指向它们的链接。预览与保存同步始终不覆盖。场景和图片必须使用不同路径，平时使用场景副本。
-同一个服务实例内的 KeyShot 后台任务按顺序执行，以减少许可证和文件冲突；
-多个独立 MCP 服务进程之间不共享这一排队机制。
-
-处理在本机完成。**MCP 客户端中的 Agent 使用工具时，返回的工具结果、场景元数据和
-预览图可能根据客户端的实现与配置发送给所选模型服务。** KeyShot MCP 本身不主动上传
-这些内容。保密项目请先核对隐私设置。项目不提供许可证绕过或任意 Python 执行。
-更多说明见 [SECURITY.md](SECURITY.md)。
+- **文件位置：** 输入可来自可信的本地路径。默认只在 `KEYSHOT_OUTPUT_DIR` 内写入，软链接和目录联接也受此限制。
+- **文件命名：** 产品出图自动命名时，重名会加上 `-2`、`-3` 等编号。手动指定的名称保持不变。场景和图片请使用不同路径。
+- **覆盖保护：** 默认保留已有文件。`overwrite: true` 只可替换独立的输出文件，输入的场景、模型、材质、环境及其链接始终受保护。预览和保存同步只写新文件。
+- **任务排队：** 同一服务实例按顺序执行任务，多个独立 MCP 服务进程各自排队。
+- **长时间渲染：** 客户端可能先于 KeyShot 超时。重试前先检查输出目录，把缺少的机位分批补齐。每张图先写到临时文件，检查通过后才替换目标文件。
+- **保密项目：** KeyShot MCP 本身不主动上传文件。让 Agent 查看预览前，请先核对[客户端的数据流向与隐私设置](SECURITY.md)。
 
 ### 常见问题与支持
 
-**能控制正在打开的 KeyShot 窗口吗？** 不能。先保存，再同步副本。实验 Bridge
-会持续占用 Script Runner，阻挡正常操作，因此没有作为稳定功能发布。
-完整原因见 [GUI 能力边界](docs/GUI-LIMITATIONS.md)。
+**如何让 Agent 看到我刚做的修改？** 先在 KeyShot 中保存，再让 Agent 同步副本。
+KeyShot MCP 在后台读取已保存的文件，不直接控制当前窗口。
+实验脚本持续占用 Script Runner 时会阻碍窗口操作。[为什么使用已保存的场景？](docs/GUI-LIMITATIONS.md)
 
-**支持新 MCP 协议，就能用 ChatGPT Events 或实时控制吗？** 不能这样推断。
-稳定 stdio 服务支持 `2026-07-28` 和旧 `2025-11-25` 客户端；远程鉴权与事件投递属于
-尚未发布的独立集成，详见[升级说明](docs/UPGRADING.md)。
+**支持哪些 MCP 客户端？** 本地 stdio 服务支持 `2026-07-28` 和 `2025-11-25` 两个协议版本。
+远程 ChatGPT Events 尚未发布。[兼容性说明](docs/UPGRADING.md)
 
-**安装、材质或渲染失败怎么办？** 先运行 `keyshot_status`，查看失败检查和建议，
-核对本机材质名称，再尝试小尺寸预览。不要把报错当成已经完成修改。
+**渲染失败怎么办？** 运行 `keyshot_status` 查看修复建议，核对相机和材质名称，再试一次小尺寸预览。
 
 - 使用与安装：[Discussions](https://github.com/truman-t3/keyshot-mcp/discussions)。
 - 可复现错误：[Bug 报告](https://github.com/truman-t3/keyshot-mcp/issues/new?template=bug-report.yml)。
@@ -627,14 +615,11 @@ pnpm run build
 
 ### 开发与路线图
 
-环境准备与完整测试命令见[贡献指南](CONTRIBUTING.md)。CI 覆盖 Windows/Ubuntu 和
-Node.js 20/24；Linux CI 不代表 KeyShot 已在 Linux 上实机可用。原有立方体保留为
-自动 smoke test 夹具，`npm run smoke:keyshot` 只在已安装并合法授权 KeyShot 的机器运行。
-源码开发目录还可运行 `pnpm run smoke:keyshot:acceptance`，复现[内部验收记录](docs/INTERNAL-ACCEPTANCE.md)
-中的代表性 MCP 回归。
+[贡献指南](CONTRIBUTING.md)介绍了开发环境和 CI 检查（Windows、Ubuntu，Node.js 20 和 24）。
+在本机运行 `npm run smoke:keyshot` 可用自带的立方体测试 KeyShot。
+运行 `pnpm run smoke:keyshot:acceptance` 可验证[常用 MCP 工作流](docs/INTERNAL-ACCEPTANCE.md)。
 
-后续重点：更多 KeyShot 版本和 macOS 实机验证，以及稳定 headless API 可用时的镜头
-控制。实时 GUI 需要受支持的非阻塞接入方式，不采用长期阻挡窗口的脚本。
+后续计划：在更多 KeyShot 版本和 macOS 上实测，并在后台脚本 API 支持时增加镜头控制选项。
 
 ### 许可与非官方说明
 

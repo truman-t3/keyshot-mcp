@@ -23,7 +23,7 @@ describe("designer-facing README", () => {
       "npm total downloads: 5,000+",
       "CI status",
       "MIT License",
-      "19 MCP tools",
+      "28 MCP tools",
       "KeyShot 14.1 tested",
       "Node.js 20 or newer",
       "TypeScript 5.9",
@@ -34,7 +34,7 @@ describe("designer-facing README", () => {
     expect(header).not.toMatch(/lobehub\.com\/badge|glama\.ai\/.*badge/);
     const groups = [...header.matchAll(/<p align="center">([\s\S]*?)<\/p>/g)]
       .map((match) => match[1])
-      .filter((group) => /alt="(?:npm version|19 MCP tools)"/.test(group));
+      .filter((group) => /alt="(?:npm version|28 MCP tools)"/.test(group));
     expect(groups).toHaveLength(2);
     expect(groups[0]).toContain('alt="npm total downloads: 5,000+"');
     expect(groups[1]).toContain('alt="KeyShot 14.1 tested"');
@@ -116,13 +116,18 @@ describe("designer-facing README", () => {
       "docs/TOOLS.md",
     ])
       expect(source).toContain(detail);
-    const introduction = source.split("## From a Request to a Render")[0];
-    expect(introduction).toContain("model provider");
-    expect(introduction).toContain("模型服务");
-    expect(introduction).toContain("The Agent in your MCP client");
+    const introduction = source.split("## English")[0].replace(/\s+/g, " ");
+    expect(introduction).toContain("[!NOTE]");
+    expect(introduction).toContain(
+      "model provider, depending on your settings",
+    );
+    expect(introduction).toContain(
+      "根据设置将工具结果、场景信息和预览图发送给模型服务",
+    );
+    expect(introduction).toContain("Agent in your MCP client");
     expect(introduction).toContain("MCP 客户端中的 Agent");
-    expect(introduction).toContain("client's implementation and settings");
-    expect(introduction).toContain("KeyShot MCP 本身不主动上传");
+    expect(source).toContain("KeyShot MCP itself does not upload files");
+    expect(source).toContain("KeyShot MCP 本身不主动上传文件");
   });
 
   it("uses the approved local renders with source attribution", () => {
@@ -144,15 +149,18 @@ describe("designer-facing README", () => {
   });
 
   it("explains framing and image-display boundaries in both languages", () => {
-    expect(source).toContain(
-      "Existing-scene cameras are not automatically refitted",
-    );
+    expect(source).toContain("Saved cameras keep their framing");
     expect(source).toContain("已有场景的相机不会自动重新取景");
-    expect(source).toContain("not that the");
-    expect(source).toContain("client displayed it");
-    expect(source).toContain("不代表客户端已显示");
+    expect(source).toContain(
+      "returned a PNG even if the client didn't display it",
+    );
+    expect(source).toContain("但客户端仍未显示图片");
+    for (const section of source.split("## 中文")) {
+      expect(section).toContain("imageEmbedded: true");
+      expect(section).toContain("outputPath");
+    }
     expect(source).toContain("Temporary previews are deleted");
-    expect(source).toContain("临时预览会被删除");
+    expect(source).toContain("临时预览会在读取后删除");
     const skill = fs.readFileSync(
       path.join(root, "skills/keyshot-mcp/SKILL.md"),
       "utf8",
@@ -163,7 +171,7 @@ describe("designer-facing README", () => {
     expect(skill).toContain("不为显示而上传图片");
   });
 
-  it("keeps installation JSON parseable and pinned to the published version", () => {
+  it("keeps installation JSON parseable and pinned to the package version", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(root, "package.json"), "utf8"),
     );
@@ -244,7 +252,10 @@ describe("designer-facing README", () => {
   });
 
   it("keeps operating boundaries, privacy and unpublished fixes explicit", () => {
-    expect(source).toContain("not realtime GUI control");
+    expect(source.replace(/\s+/g, " ")).toContain(
+      "reads saved files in the background rather than controlling the open window",
+    );
+    expect(source).toContain("在后台读取已保存的文件，不直接控制当前窗口");
     expect(source).toContain("may send tool results, scene metadata");
     expect(source).toContain("release-version:");
     if (source.includes("release-status: pending"))

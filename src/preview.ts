@@ -54,6 +54,7 @@ export async function renderPreview(
     const result = await runKeyShot(config, {
       operation: "render",
       scenePath: args.scenePath,
+      transparentBackground: args.transparentBackground,
       outputPath: previewPath,
       camera: args.camera,
       width,

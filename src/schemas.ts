@@ -69,7 +69,15 @@ export const listCamerasSchema = z.object({
   scenePath,
 });
 
+const transparentBackground = z
+  .boolean()
+  .optional()
+  .describe(
+    "For formats with alpha: true requests transparency; false renders the background. Defaults to opaque for an explicit backgroundColor or its saved copy, otherwise keeps the KeyShot setting. JPEG cannot be transparent.",
+  );
+
 export const renderSchema = z.object({
+  transparentBackground,
   scenePath,
   overwrite,
   outputPath: optionalPath(
@@ -100,6 +108,7 @@ export const renderInputSchema = renderSchema.refine(
 );
 
 export const previewRenderSchema = z.object({
+  transparentBackground,
   scenePath,
   camera: z
     .string()
@@ -171,6 +180,7 @@ export const previewRenderInputSchema = previewRenderSchema.superRefine(
 );
 
 export const syncSavedSceneSchema = z.object({
+  transparentBackground,
   sourcePath: requiredPath(
     "Absolute path to a saved .bip scene or a directory whose newest .bip scene should be synchronized. Directories are searched only at their top level.",
   ),
@@ -226,6 +236,7 @@ export const syncSavedSceneInputSchema = syncSavedSceneSchema.superRefine(
 );
 
 export const batchRenderSchema = z.object({
+  transparentBackground,
   scenePath,
   outputDir: outputDirectory,
   cameras: z
@@ -258,6 +269,7 @@ export const batchRenderInputSchema = batchRenderSchema.refine(
 );
 
 export const renderAllCamerasSchema = z.object({
+  transparentBackground,
   scenePath,
   outputDir: outputDirectory,
   width: renderWidth,
@@ -366,6 +378,21 @@ const vector3 = z
   .tuple([z.number(), z.number(), z.number()])
   .describe("Three-number [x, y, z] vector in KeyShot scene coordinates.");
 
+export const colorValueSchema = z
+  .union([
+    z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/, "Hex color must be formatted as #RRGGBB."),
+    z.tuple([
+      z.number().min(0).max(1),
+      z.number().min(0).max(1),
+      z.number().min(0).max(1),
+    ]),
+  ])
+  .describe(
+    "Color value as sRGB hex (#RRGGBB, automatically converted to linear RGB) or linear RGB [r, g, b] in 0..1.",
+  );
+
 export const productMaterialAssignmentSchema = z
   .object({
     objectName: z
@@ -425,6 +452,7 @@ export const productMaterialAssignmentSchema = z
   });
 
 export const productRenderInputSchema = z.object({
+  transparentBackground,
   modelPath: optionalPath(
     "Absolute path to a model to import. Provide exactly one modelPath or scenePath.",
   ),
@@ -535,7 +563,7 @@ export const productRenderInputSchema = z.object({
     .string()
     .min(1)
     .describe(
-      "Environment name from the KeyShot library. Cannot be combined with environmentPath.",
+      "Exact scene environment name from keyshot_list_environments. Cannot be combined with environmentPath.",
     )
     .optional(),
   environmentPath: optionalPath(
@@ -552,6 +580,11 @@ export const productRenderInputSchema = z.object({
     .lt(360)
     .describe(
       "Environment rotation in degrees, from 0 inclusive to 360 exclusive.",
+    )
+    .optional(),
+  backgroundColor: colorValueSchema
+    .describe(
+      "Optional solid background color (#RRGGBB sRGB hex or linear [r, g, b] 0..1).",
     )
     .optional(),
   width: renderWidth,
@@ -762,34 +795,43 @@ export const applyCameraPresetSchema = z.object({
   outputScenePath,
 });
 
-export const setEnvironmentSchema = z.object({
-  overwrite,
-  scenePath,
-  environmentName: z
-    .string()
-    .min(1)
-    .describe(
-      "Environment name from the KeyShot library. Cannot be combined with environmentPath.",
-    )
-    .optional(),
-  environmentPath: optionalPath(
-    "Absolute path to a local KeyShot environment file. Cannot be combined with environmentName.",
-  ),
-  brightness: z
-    .number()
-    .positive()
-    .describe("Positive brightness multiplier for the active environment.")
-    .optional(),
-  rotation: z
-    .number()
-    .min(0)
-    .lt(360)
-    .describe(
-      "Environment rotation in degrees, from 0 inclusive to 360 exclusive.",
-    )
-    .optional(),
-  outputScenePath,
-});
+export const setEnvironmentSchema = z
+  .object({
+    overwrite,
+    scenePath,
+    environmentName: z
+      .string()
+      .min(1)
+      .describe(
+        "Exact scene environment name from keyshot_list_environments. Cannot be combined with environmentPath.",
+      )
+      .optional(),
+    environmentPath: optionalPath(
+      "Absolute path to a local KeyShot environment file. Cannot be combined with environmentName.",
+    ),
+    brightness: z
+      .number()
+      .positive()
+      .describe("Positive brightness multiplier for the active environment.")
+      .optional(),
+    rotation: z
+      .number()
+      .min(0)
+      .lt(360)
+      .describe(
+        "Environment rotation in degrees, from 0 inclusive to 360 exclusive.",
+      )
+      .optional(),
+    backgroundColor: colorValueSchema
+      .describe(
+        "Optional solid background color (#RRGGBB sRGB hex or linear [r, g, b] 0..1).",
+      )
+      .optional(),
+    outputScenePath,
+  })
+  .refine((value) => !(value.environmentName && value.environmentPath), {
+    message: "Choose either environmentName or environmentPath, not both.",
+  });
 
 export const saveSceneSchema = z.object({
   overwrite,
@@ -799,6 +841,7 @@ export const saveSceneSchema = z.object({
 
 // --- Render queue ---
 export const renderJobSchema = z.object({
+  transparentBackground,
   overwrite,
   scenePath,
   outputPath: optionalPath(
@@ -884,4 +927,575 @@ export const applyMaterialPresetInputSchema = z.object({
 export const applyMaterialPresetSchema = applyMaterialPresetInputSchema.refine(
   (value) => value.objectName || value.objectPath,
   { message: "Provide objectName or objectPath." },
+);
+
+// --- Visibility ---
+export const visibilityTargetSchema = z
+  .object({
+    objectName: z
+      .string()
+      .min(1)
+      .describe(
+        "Scene object name to show or hide. Provide either objectName or objectPath.",
+      )
+      .optional(),
+    objectPath: z
+      .string()
+      .min(1)
+      .describe(
+        "Full scene-tree path of the object to show or hide. Prefer this when names are duplicated.",
+      )
+      .optional(),
+    visible: z.boolean().describe("True to show the object, false to hide it."),
+  })
+  .refine((value) => Boolean(value.objectName) !== Boolean(value.objectPath), {
+    message: "Provide exactly one of objectName or objectPath.",
+  });
+
+export const setVisibilityInputSchema = z.object({
+  overwrite,
+  scenePath,
+  objectName: z
+    .string()
+    .min(1)
+    .describe(
+      "Single target object name to show or hide. Omit when using targets.",
+    )
+    .optional(),
+  objectPath: z
+    .string()
+    .min(1)
+    .describe(
+      "Single target object full scene-tree path. Omit when using targets.",
+    )
+    .optional(),
+  visible: z
+    .boolean()
+    .describe(
+      "Visibility state for a single object target (true to show, false to hide). Omit when using targets.",
+    )
+    .optional(),
+  targets: z
+    .array(visibilityTargetSchema)
+    .min(1)
+    .describe(
+      "Optional batch of object visibility updates applied in one headless pass.",
+    )
+    .optional(),
+  outputScenePath,
+});
+
+export const setVisibilitySchema = setVisibilityInputSchema.superRefine(
+  (value, context) => {
+    const hasSingle =
+      value.objectName !== undefined ||
+      value.objectPath !== undefined ||
+      value.visible !== undefined;
+    const hasTargets = value.targets !== undefined && value.targets.length > 0;
+    if (hasSingle === hasTargets) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "Provide either (objectName/objectPath + visible) or a non-empty targets list.",
+      });
+    }
+    if (hasSingle) {
+      if (Boolean(value.objectName) === Boolean(value.objectPath)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            "Provide exactly one of objectName or objectPath for the single target.",
+        });
+      }
+      if (value.visible === undefined) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Provide visible (true/false) for the single target.",
+          path: ["visible"],
+        });
+      }
+    }
+  },
+);
+
+// --- Materials & CMF inspection/editing ---
+export const listMaterialsSchema = z
+  .object({
+    scenePath: optionalPath(
+      "Optional KeyShot scene file to inspect scene materials. Required when scope includes scene.",
+    ),
+    scope: z
+      .enum(["scene", "library", "all"])
+      .describe(
+        "Which material collections to list: scene, library, or all. Defaults to all when scenePath is provided, otherwise library.",
+      )
+      .optional(),
+    query: z
+      .string()
+      .min(1)
+      .describe(
+        "Optional case-insensitive substring filter for material names.",
+      )
+      .optional(),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(2000)
+      .describe(
+        "Maximum number of material names returned per collection. Defaults to 200.",
+      )
+      .optional(),
+  })
+  .refine(
+    ({ scenePath, scope }) =>
+      Boolean(scenePath) || scope === undefined || scope === "library",
+    {
+      message: "scenePath is required for scene and all material scopes.",
+      path: ["scenePath"],
+    },
+  );
+
+function hasMaterialTarget(value: {
+  materialName?: string;
+  objectName?: string;
+  objectPath?: string;
+}) {
+  return (
+    [value.materialName, value.objectName, value.objectPath].filter(Boolean)
+      .length === 1
+  );
+}
+
+export const getMaterialInputSchema = z.object({
+  scenePath,
+  materialName: z
+    .string()
+    .min(1)
+    .describe(
+      "Scene material name to inspect. Provide materialName, objectName, or objectPath.",
+    )
+    .optional(),
+  objectName: z
+    .string()
+    .min(1)
+    .describe("Scene object name whose assigned material should be inspected.")
+    .optional(),
+  objectPath: z
+    .string()
+    .min(1)
+    .describe(
+      "Full scene-tree path of the object whose assigned material should be inspected.",
+    )
+    .optional(),
+});
+
+export const getMaterialSchema = getMaterialInputSchema.refine(
+  hasMaterialTarget,
+  {
+    message: "Provide exactly one of materialName, objectName, or objectPath.",
+  },
+);
+
+export const materialParameterValueSchema = z
+  .union([
+    z.number(),
+    z.boolean(),
+    z.string(),
+    z.array(z.number()).min(2).max(4),
+  ])
+  .describe(
+    "Parameter value: number, boolean, string (#RRGGBB hex is automatically converted to linear RGB), or numeric tuple [r, g, b].",
+  );
+
+const allowSharedMaterial = z
+  .boolean()
+  .describe(
+    "Defaults to false. Set true only after confirming that every object sharing this material should change. Inspect usage with keyshot_get_material first.",
+  )
+  .optional();
+
+export const setMaterialParametersInputSchema = z.object({
+  allowSharedMaterial,
+  overwrite,
+  scenePath,
+  materialName: z
+    .string()
+    .min(1)
+    .describe(
+      "Scene material name to edit. Provide materialName, objectName, or objectPath.",
+    )
+    .optional(),
+  objectName: z
+    .string()
+    .min(1)
+    .describe("Scene object name whose assigned material should be edited.")
+    .optional(),
+  objectPath: z
+    .string()
+    .min(1)
+    .describe(
+      "Full scene-tree path of the object whose assigned material should be edited.",
+    )
+    .optional(),
+  parameters: z
+    .record(z.string().min(1), materialParameterValueSchema)
+    .describe(
+      "Map of material parameter names to values (for example diffuse/color as #RRGGBB or [r,g,b], roughness, metallic, ior).",
+    ),
+  outputScenePath,
+});
+
+export const setMaterialParametersSchema =
+  setMaterialParametersInputSchema.superRefine((value, context) => {
+    if (!hasMaterialTarget(value)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "Provide exactly one of materialName, objectName, or objectPath.",
+      });
+    }
+    if (Object.keys(value.parameters).length === 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Provide at least one parameter to update.",
+        path: ["parameters"],
+      });
+    }
+  });
+
+export const renameMaterialSchema = z.object({
+  allowSharedMaterial,
+  overwrite,
+  scenePath,
+  materialName: z
+    .string()
+    .min(1)
+    .describe("Existing scene material name to rename."),
+  newName: z.string().min(1).describe("New name for the material."),
+  outputScenePath,
+});
+
+export const materialGraphOperationSchema = z
+  .object({
+    action: z
+      .enum(["add_node", "connect", "disconnect", "remove_node"])
+      .describe(
+        "Material graph edit action: add_node, connect, disconnect, or remove_node.",
+      ),
+    nodeType: z
+      .string()
+      .min(1)
+      .describe(
+        "KeyShot shader type for add_node, e.g. ColorInvert or lux_color_invert.",
+      )
+      .optional(),
+    nodeId: z
+      .string()
+      .min(1)
+      .describe(
+        "Target node identifier or alias (used by add_node as alias, or by remove_node/disconnect).",
+      )
+      .optional(),
+    sourceNode: z
+      .string()
+      .min(1)
+      .describe("Source node ID or alias when action is connect.")
+      .optional(),
+    sourceOutput: z
+      .string()
+      .min(1)
+      .describe("Optional source output port name when action is connect.")
+      .optional(),
+    targetNode: z
+      .string()
+      .min(1)
+      .describe(
+        "For connect or disconnect, use 'surface' for the active shader, 'root' for the material, or a node ID or alias.",
+      )
+      .optional(),
+    targetInput: z
+      .string()
+      .min(1)
+      .describe("Target input port name when action is connect or disconnect.")
+      .optional(),
+    parameters: z
+      .record(z.string().min(1), materialParameterValueSchema)
+      .describe(
+        "Optional initial parameters to set on a newly added node when action is add_node.",
+      )
+      .optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.action === "add_node" && !value.nodeType) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "add_node requires nodeType.",
+        path: ["nodeType"],
+      });
+    }
+    if (
+      value.action === "connect" &&
+      (!value.sourceNode || !value.targetNode || !value.targetInput)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "connect requires sourceNode, targetNode, and targetInput.",
+      });
+    }
+    if (
+      value.action === "disconnect" &&
+      (!value.targetNode || !value.targetInput)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "disconnect requires targetNode and targetInput.",
+      });
+    }
+    if (value.action === "remove_node" && !value.nodeId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "remove_node requires nodeId.",
+        path: ["nodeId"],
+      });
+    }
+  });
+
+export const editMaterialGraphInputSchema = z.object({
+  allowSharedMaterial,
+  overwrite,
+  scenePath,
+  materialName: z
+    .string()
+    .min(1)
+    .describe(
+      "Scene material name whose node graph should be edited. Provide materialName, objectName, or objectPath.",
+    )
+    .optional(),
+  objectName: z
+    .string()
+    .min(1)
+    .describe(
+      "Scene object name whose assigned material graph should be edited.",
+    )
+    .optional(),
+  objectPath: z
+    .string()
+    .min(1)
+    .describe(
+      "Full scene-tree path of the object whose assigned material graph should be edited.",
+    )
+    .optional(),
+  operations: z
+    .array(materialGraphOperationSchema)
+    .min(1)
+    .describe(
+      "Ordered list of material graph edits (add_node, connect, disconnect, remove_node).",
+    ),
+  outputScenePath,
+});
+
+export const editMaterialGraphSchema = editMaterialGraphInputSchema.refine(
+  hasMaterialTarget,
+  {
+    message: "Provide exactly one of materialName, objectName, or objectPath.",
+  },
+);
+
+// --- Environment inspection ---
+export const listEnvironmentsSchema = z.object({
+  scenePath,
+});
+
+// --- Standalone camera framing ---
+export const fitCameraSchema = z.object({
+  overwrite,
+  scenePath,
+  cameraName: z
+    .string()
+    .min(1)
+    .describe(
+      "Optional saved camera name to activate and refit. Omit to fit the active camera.",
+    )
+    .optional(),
+  width: z
+    .number()
+    .int()
+    .positive()
+    .describe(
+      "Target render width in pixels used to compute the framing aspect ratio. Defaults to 1920.",
+    )
+    .optional(),
+  height: z
+    .number()
+    .int()
+    .positive()
+    .describe(
+      "Target render height in pixels used to compute the framing aspect ratio. Defaults to 1080.",
+    )
+    .optional(),
+  padding: z
+    .number()
+    .min(0)
+    .lt(0.45)
+    .describe(
+      "Edge margin ratio on each side of the frame (0 to <0.45). Defaults to 0.1 (10% margin).",
+    )
+    .optional(),
+  outputScenePath,
+});
+
+// --- Multi-variant CMF batch matrix rendering ---
+export const variantMaterialParameterEditSchema = z
+  .object({
+    allowSharedMaterial,
+    materialName: z
+      .string()
+      .min(1)
+      .describe(
+        "Scene material name to edit. Provide materialName, objectName, or objectPath.",
+      )
+      .optional(),
+    objectName: z
+      .string()
+      .min(1)
+      .describe("Scene object name whose material parameters should be edited.")
+      .optional(),
+    objectPath: z
+      .string()
+      .min(1)
+      .describe(
+        "Full scene-tree path of the object whose material parameters should be edited.",
+      )
+      .optional(),
+    parameters: z
+      .record(z.string().min(1), materialParameterValueSchema)
+      .describe("Map of material parameters to update for this variant."),
+  })
+  .refine(
+    (value) =>
+      hasMaterialTarget(value) && Object.keys(value.parameters).length > 0,
+    {
+      message:
+        "Provide materialName/objectName/objectPath and at least one parameter.",
+    },
+  );
+
+export const renderVariantSpecSchema = z.object({
+  name: z
+    .string()
+    .min(1)
+    .describe("Human-readable variant name used in output filenames."),
+  materialAssignments: z
+    .array(productMaterialAssignmentSchema)
+    .describe("Optional material assignments applied for this variant.")
+    .optional(),
+  materialParameters: z
+    .array(variantMaterialParameterEditSchema)
+    .describe("Optional material parameter overrides applied for this variant.")
+    .optional(),
+  visibility: z
+    .array(visibilityTargetSchema)
+    .describe("Optional object visibility toggles applied for this variant.")
+    .optional(),
+  environmentName: z
+    .string()
+    .min(1)
+    .describe(
+      "Exact scene environment name from keyshot_list_environments, instead of environmentPath.",
+    )
+    .optional(),
+  environmentPath: optionalPath(
+    "Optional local environment file path for this variant.",
+  ),
+  brightness: z
+    .number()
+    .positive()
+    .describe("Optional environment brightness for this variant.")
+    .optional(),
+  rotation: z
+    .number()
+    .min(0)
+    .lt(360)
+    .describe("Optional environment rotation in degrees for this variant.")
+    .optional(),
+  backgroundColor: colorValueSchema
+    .describe("Optional solid background color for this variant.")
+    .optional(),
+});
+
+export const renderVariantsInputSchema = z.object({
+  transparentBackground,
+  scenePath,
+  outputDir: outputDirectory,
+  variants: z
+    .array(renderVariantSpecSchema)
+    .min(1)
+    .describe(
+      "Ordered list of CMF/lighting/visibility variants to render from the base scene.",
+    ),
+  cameras: z
+    .array(z.string().min(1))
+    .min(1)
+    .describe(
+      "Optional list of saved camera names to render per variant. Cannot be combined with renderAllCameras=true.",
+    )
+    .optional(),
+  renderAllCameras: z
+    .boolean()
+    .describe(
+      "Discover and render all saved cameras for every variant. Defaults to false (renders active camera when cameras is omitted).",
+    )
+    .optional(),
+  width: renderWidth,
+  height: renderHeight,
+  samples: renderSamples,
+  maxTimeSeconds: renderTime,
+  format: imageFormat.optional(),
+  qualityPreset: qualityPresetSchema.optional(),
+  overwrite: z
+    .boolean()
+    .describe(
+      "Whether existing render files may be replaced. Defaults to false.",
+    )
+    .optional(),
+  continueOnError: z
+    .boolean()
+    .describe(
+      "Continue after a setup or camera failure. Defaults to true. Failed setup counts each view of that variant as failed; false skips all subsequent views.",
+    )
+    .default(true),
+});
+
+export const renderVariantsSchema = renderVariantsInputSchema.superRefine(
+  (value, context) => {
+    if (value.samples !== undefined && value.maxTimeSeconds !== undefined) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Choose either samples or maxTimeSeconds, not both.",
+        path: ["maxTimeSeconds"],
+      });
+    }
+    if (value.renderAllCameras === true && value.cameras !== undefined) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Choose either cameras or renderAllCameras=true, not both.",
+        path: ["cameras"],
+      });
+    }
+    for (let i = 0; i < value.variants.length; i += 1) {
+      const variant = value.variants[i];
+      if (
+        variant.environmentName !== undefined &&
+        variant.environmentPath !== undefined
+      ) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            "Choose either environmentName or environmentPath, not both.",
+          path: ["variants", i, "environmentPath"],
+        });
+      }
+    }
+  },
 );

@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts")))
 import keyshot_bridge as kb  # noqa: E402
-from test_bridge import AllCameraRenderLux, FakeLux, ProductRenderLux, RenderLux  # noqa: E402
+from test_bridge import PNG, AllCameraRenderLux, FakeLux, ProductRenderLux, RenderLux  # noqa: E402
 
 
 class OutputProtectionTests(unittest.TestCase):
@@ -43,8 +43,58 @@ class OutputProtectionTests(unittest.TestCase):
         kb.save_to(target, {"scenePath": source, "overwrite": True})
         self.assertEqual(kb.lux.save_scene_called, [target])
         kb.lux = RenderLux()
+        target = self.file("copy.png")
         kb.render({"scenePath": source, "outputPath": target, "overwrite": True}, [], [])
         self.assertEqual(len(kb.lux.render_calls), 1)
+        self.assertNotEqual(kb.lux.render_calls[0][0][0], target)
+        with open(target, "rb") as image:
+            self.assertEqual(image.read(), PNG)
+
+    def test_partial_render_never_replaces_existing_image_or_claims_success(self):
+        kb.lux = RenderLux()
+        target = self.file("finished.png")
+        for content in (None, b"", PNG[:-12], b"x" * 120):
+            with self.subTest(content=content):
+                def incomplete(filename, *args):
+                    if content is not None:
+                        with open(filename, "wb") as handle:
+                            handle.write(content)
+                kb.lux.renderImage = incomplete
+                outputs = []
+                with self.assertRaisesRegex(RuntimeError, "Incomplete render"):
+                    kb.render({"outputPath": target, "overwrite": True}, outputs, [])
+                self.assertEqual(outputs, [])
+                self.assertEqual(os.listdir(self.root), ["finished.png"])
+                with open(target, encoding="utf-8") as image:
+                    self.assertEqual(image.read(), "original")
+
+    def test_interrupted_batch_keeps_only_completed_images(self):
+        kb.lux = AllCameraRenderLux(["Front", "Side"])
+        def interrupted(filename, *args):
+            if kb.lux.current_camera == "Front":
+                return RenderLux.renderImage(kb.lux, filename)
+            with open(filename, "wb") as image:
+                image.write(PNG[:16])
+            raise RuntimeError("interrupted")
+        kb.lux.renderImage = interrupted
+        outputs = []
+        result = kb.render_all_cameras({"scenePath": "base.bip", "outputDir": self.root}, outputs, [])
+        self.assertEqual((result["succeeded"], result["failed"]), (1, 1))
+        self.assertEqual(os.listdir(self.root), ["Front.png"])
+        self.assertEqual(outputs, [os.path.join(self.root, "Front.png")])
+
+    def test_late_writer_is_not_replaced_during_render(self):
+        kb.lux = RenderLux()
+        def concurrent(filename, *args):
+            RenderLux.renderImage(kb.lux, filename)
+            self.file("late.png", "another writer")
+        kb.lux.renderImage = concurrent
+        target = os.path.join(self.root, "late.png")
+        with self.assertRaisesRegex(RuntimeError, "Output already exists"):
+            kb.render({"outputPath": target}, [], [])
+        self.assertEqual(os.listdir(self.root), ["late.png"])
+        with open(target, encoding="utf-8") as image:
+            self.assertEqual(image.read(), "another writer")
 
     def test_all_declared_inputs_are_protected_even_with_overwrite(self):
         target = self.file("source.bip")

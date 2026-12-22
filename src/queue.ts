@@ -11,6 +11,7 @@ export type RenderJob = {
   samples?: number;
   maxTimeSeconds?: number;
   format?: string;
+  transparentBackground?: boolean;
   overwrite?: boolean;
 };
 

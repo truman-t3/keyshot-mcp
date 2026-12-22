@@ -1,5 +1,23 @@
 # Upgrading KeyShot MCP / KeyShot MCP 升级说明
 
+## 1.1.0 Upgrade / 1.1.0 升级
+
+1. Keep the current client configuration and the original scenes. After npm lists `keyshot-mcp@1.1.0`, replace the package argument in your existing `npx` configuration. Keep the executable, output directory and preset settings.
+2. Restart the MCP server, refresh the tool list and run `keyshot_status`. Check for 28 tools, including the original 19. Preview a saved scene before changing a copy.
+3. To roll back, restore the previous configuration (for example, `keyshot-mcp@1.0.1`) and restart. Remove 1.1-only options from saved requests. Rolling back does not undo edits or remove images.
+
+**Rendering changes.** Use an exact scene environment name instead of a library label. A failed switch stops the affected variant. When replacing a shader, reconnect `root.surface` in the same request. Shared material edits require confirmation for all linked parts.
+
+**Backgrounds.** KeyShot 14.1 saves the scene color but treats output alpha as a render option. For a copy saved with an explicit color, KeyShot MCP stores an empty marker under `KEYSHOT_OUTPUT_DIR/.keyshot-mcp-background`. Its name is a fingerprint of the file identity, path and timestamps, not the scene contents. This lets the same output directory restore an opaque background after reopening. Moving or editing the file, changing the output directory or removing the markers may reset this preference. Use `transparentBackground: false` to show the background again or `true` for a transparent PNG. JPEG is always opaque.
+
+1. 保留当前客户端配置和原始场景。等 npm 上架 `keyshot-mcp@1.1.0` 后，只替换现有 `npx` 配置中的包版本，保留 KeyShot 路径、输出目录和预设设置。
+2. 重启 MCP 服务并刷新工具列表，运行 `keyshot_status`。确认能看到 28 个工具，包括原有 19 个。先用已保存的场景预览，再修改副本。
+3. 回退时恢复原配置（例如 `keyshot-mcp@1.0.1`），移除请求中仅 1.1 支持的选项后重启。回退不会撤销场景编辑或删除图片。
+
+**出图变化。** 请使用场景中的准确环境名，而不是材质库或环境库标签。切换失败时，对应方案会停止出图。更换着色器时要在同一次请求里重新连接 `root.surface`。修改共享材质前，请确认所有关联部件都需要改变。
+
+**副本的背景。** KeyShot 14.1 会保存场景底色，但透明通道是单次渲染选项。指定纯色并另存副本时，KeyShot MCP 在 `KEYSHOT_OUTPUT_DIR/.keyshot-mcp-background` 下创建空标记文件，用文件身份、路径和时间等信息生成指纹，不写入场景内容。使用相同输出目录重新打开副本时，标记可恢复不透明背景。移动或编辑场景、更换输出目录或清除标记后，可用 `transparentBackground: false` 重新显示背景。需要透明 PNG 时设为 `true`。JPEG 不支持透明。
+
 ## 1.0.1 Upgrade / 1.0.1 升级
 
 Once npm lists `keyshot-mcp@1.0.1`, update the version in your existing MCP

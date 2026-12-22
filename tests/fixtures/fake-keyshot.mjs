@@ -8,6 +8,14 @@ const resultPath = process.argv[process.argv.length - 1];
 const argsPath = process.argv[process.argv.length - 2];
 const payload = JSON.parse(fs.readFileSync(argsPath, "utf8"));
 
+if (payload.startedMarker) {
+  fs.writeFileSync(
+    path.join(payload.defaults.renderStageDir, "frame.png"),
+    "partial",
+  );
+  fs.writeFileSync(payload.startedMarker, "ready");
+}
+
 if (payload.delayMs) {
   await new Promise((resolve) => setTimeout(resolve, payload.delayMs));
 }
@@ -19,6 +27,8 @@ fs.writeFileSync(
     data: {
       operation: payload.operation,
       echo: "handled by fake keyshot",
+      transparentBackground: payload.transparentBackground,
+      variants: payload.variants,
       ...(payload.inspectTemporaryFiles
         ? {
             isolated: path.basename(path.dirname(argsPath)).startsWith("run-"),

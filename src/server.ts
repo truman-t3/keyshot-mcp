@@ -6,7 +6,10 @@ import { runKeyShotSerialized } from "./runner.js";
 import { runRenderQueue } from "./queue.js";
 import { loadMaterialPresets, findMaterialPreset } from "./presets.js";
 import { loadCameraPresets, findCameraPreset } from "./camera-presets.js";
-import { prepareProductRenderRequest } from "./product-render.js";
+import {
+  prepareProductRenderRequest,
+  resolveMaterialAssignments,
+} from "./product-render.js";
 import { VERSION } from "./version.js";
 import { applyRenderQuality } from "./quality.js";
 import { runKeyShotDiagnostics } from "./diagnostics.js";
@@ -17,19 +20,29 @@ import {
   applyMaterialPresetTool,
   applyMaterialTool,
   batchRenderTool,
+  editMaterialGraphTool,
+  fitCameraTool,
+  getMaterialTool,
   importModelTool,
   inspectSceneTool,
   listCameraPresetsTool,
   listCamerasTool,
+  listEnvironmentsTool,
   listMaterialPresetsTool,
+  listMaterialsTool,
   previewRenderTool,
   productRenderTool,
+  registrationOptions,
+  renameMaterialTool,
   renderAllCamerasTool,
   renderQueueTool,
   renderTool,
+  renderVariantsTool,
   saveSceneTool,
   setCameraTool,
   setEnvironmentTool,
+  setMaterialParametersTool,
+  setVisibilityTool,
   statusTool,
   syncSavedSceneTool,
 } from "./tools/catalog.js";
@@ -37,12 +50,17 @@ import {
   applyMaterialSchema,
   applyMaterialPresetSchema,
   batchRenderInputSchema,
+  editMaterialGraphSchema,
+  getMaterialSchema,
   productRenderSchema,
   renderQueueInputSchema,
   renderAllCamerasInputSchema,
   renderInputSchema,
+  renderVariantsSchema,
   scenePathSchema,
   setCameraSchema,
+  setMaterialParametersSchema,
+  setVisibilitySchema,
 } from "./schemas.js";
 
 function errorMessage(error: unknown): string {
@@ -128,6 +146,50 @@ export function createKeyShotServer(
     }),
   );
 
+  server.registerPrompt(
+    "keyshot_cmf_materials",
+    {
+      title: "Author CMF materials in KeyShot",
+      description:
+        "Guide an AI agent to translate a CMF (Color, Material, Finish) specification into physical KeyShot material parameters, node graph edits, and multi-variant batch renders.",
+      argsSchema: z.object({
+        scenePath: scenePathSchema.shape.scenePath.optional(),
+        cmfSpec: z
+          .string()
+          .min(1)
+          .describe("CMF specification, colorways, or finish notes.")
+          .optional(),
+      }),
+    },
+    async (args) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: [
+              "Use KeyShot MCP to author or update CMF materials safely on scene copies.",
+              args.scenePath
+                ? `Scene path: ${args.scenePath}`
+                : "Ask me for the saved .bip scene path first.",
+              args.cmfSpec
+                ? `CMF specification: ${args.cmfSpec}`
+                : "Ask me for the target CMF sheet (colors, finishes, roughness, metallic/plastic/glass targets).",
+              "1. Inspect the scene with keyshot_inspect_scene, then call keyshot_list_materials and keyshot_get_material. Check parameter names and usage.objects. If shared, ask the user before setting allowSharedMaterial=true. For one part, assign a separate material first.",
+              "2. Color rules: pass sRGB hex strings like #2B3A42 (automatically converted to linear RGB 0-1 by KeyShot MCP) or explicit linear [r, g, b] arrays in 0..1.",
+              "3. Physical finish guidelines: anodized aluminum (metallic ~0.9-1.0, roughness 0.12-0.28), matte ABS/PC plastic (roughness 0.25-0.45, IOR 1.49-1.58), glossy lacquer/clearcoat (roughness 0.02-0.08, IOR 1.5), frosted glass (roughness 0.15-0.35, IOR 1.52).",
+              "4. Use keyshot_set_material_parameters for scalar/color parameter updates, keyshot_edit_material_graph for bump/texture/blend node graphs, and keyshot_rename_material to keep CMF names organized.",
+              "5. Always save to a new scene copy, call keyshot_preview_render to visually verify the finish, and use keyshot_render_variants to batch-render multiple CMF colorways across cameras in one headless session.",
+              "6. Check exact scene names with keyshot_list_environments, reconnect root.surface in the same graph edit, and keep transparentBackground consistent for previews and final images. Report failed and skipped views separately.",
+              "环境名称请先查场景清单。换着色器时在同一次编辑内重新连接 root.surface；预览与出图使用相同的透明设置，分别报告失败和跳过的机位。",
+              "中文提示：先检查 usage.objects。只改一个部件时先为它单独分配材质；仅在用户确认全部修改后才设置 allowSharedMaterial=true。先预览副本，确认后再用 keyshot_render_variants 批量渲染多套配色。",
+            ].join("\n"),
+          },
+        },
+      ],
+    }),
+  );
+
   server.registerTool(
     "keyshot_status",
     {
@@ -191,6 +253,18 @@ export function createKeyShotServer(
       toolResponse(
         await runKeyShotSerialized(config, {
           operation: "list_cameras",
+          ...args,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "keyshot_list_environments",
+    registrationOptions(listEnvironmentsTool),
+    async (args) =>
+      toolResponse(
+        await runKeyShotSerialized(config, {
+          operation: "list_environments",
           ...args,
         }),
       ),
@@ -302,6 +376,44 @@ export function createKeyShotServer(
   );
 
   server.registerTool(
+    "keyshot_render_variants",
+    registrationOptions(renderVariantsTool),
+    async (args) => {
+      try {
+        const parsed = renderVariantsSchema.parse(args);
+        const resolvedVariants = await Promise.all(
+          parsed.variants.map(async (variant) => {
+            if (!variant.materialAssignments?.length) return variant;
+            try {
+              return {
+                ...variant,
+                materialAssignments: await resolveMaterialAssignments(
+                  config,
+                  variant.materialAssignments,
+                ),
+              };
+            } catch (error) {
+              // The bridge accounts for setup failures per camera in request order.
+              return { ...variant, _setupError: errorMessage(error) };
+            }
+          }),
+        );
+        return toolResponse(
+          await runKeyShotSerialized(config, {
+            operation: "render_variants",
+            ...applyRenderQuality({
+              ...parsed,
+              variants: resolvedVariants,
+            }),
+          }),
+        );
+      } catch (error) {
+        return toolResponse(localFailure(errorMessage(error)));
+      }
+    },
+  );
+
+  server.registerTool(
     "keyshot_import_model",
     {
       title: importModelTool.title,
@@ -317,6 +429,54 @@ export function createKeyShotServer(
           ...args,
         }),
       ),
+  );
+
+  server.registerTool(
+    "keyshot_set_visibility",
+    registrationOptions(setVisibilityTool),
+    async (args) => {
+      try {
+        const parsed = setVisibilitySchema.parse(args);
+        return toolResponse(
+          await runKeyShotSerialized(config, {
+            operation: "set_visibility",
+            ...parsed,
+          }),
+        );
+      } catch (error) {
+        return toolResponse(localFailure(errorMessage(error)));
+      }
+    },
+  );
+
+  server.registerTool(
+    "keyshot_list_materials",
+    registrationOptions(listMaterialsTool),
+    async (args) =>
+      toolResponse(
+        await runKeyShotSerialized(config, {
+          operation: "list_materials",
+          ...args,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "keyshot_get_material",
+    registrationOptions(getMaterialTool),
+    async (args) => {
+      try {
+        const parsed = getMaterialSchema.parse(args);
+        return toolResponse(
+          await runKeyShotSerialized(config, {
+            operation: "get_material",
+            ...parsed,
+          }),
+        );
+      } catch (error) {
+        return toolResponse(localFailure(errorMessage(error)));
+      }
+    },
   );
 
   server.registerTool(
@@ -336,6 +496,54 @@ export function createKeyShotServer(
           ...parsed,
         }),
       );
+    },
+  );
+
+  server.registerTool(
+    "keyshot_set_material_parameters",
+    registrationOptions(setMaterialParametersTool),
+    async (args) => {
+      try {
+        const parsed = setMaterialParametersSchema.parse(args);
+        return toolResponse(
+          await runKeyShotSerialized(config, {
+            operation: "set_material_parameters",
+            ...parsed,
+          }),
+        );
+      } catch (error) {
+        return toolResponse(localFailure(errorMessage(error)));
+      }
+    },
+  );
+
+  server.registerTool(
+    "keyshot_rename_material",
+    registrationOptions(renameMaterialTool),
+    async (args) =>
+      toolResponse(
+        await runKeyShotSerialized(config, {
+          operation: "rename_material",
+          ...args,
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "keyshot_edit_material_graph",
+    registrationOptions(editMaterialGraphTool),
+    async (args) => {
+      try {
+        const parsed = editMaterialGraphSchema.parse(args);
+        return toolResponse(
+          await runKeyShotSerialized(config, {
+            operation: "edit_material_graph",
+            ...parsed,
+          }),
+        );
+      } catch (error) {
+        return toolResponse(localFailure(errorMessage(error)));
+      }
     },
   );
 
@@ -435,6 +643,18 @@ export function createKeyShotServer(
         }),
       );
     },
+  );
+
+  server.registerTool(
+    "keyshot_fit_camera",
+    registrationOptions(fitCameraTool),
+    async (args) =>
+      toolResponse(
+        await runKeyShotSerialized(config, {
+          operation: "fit_camera",
+          ...args,
+        }),
+      ),
   );
 
   server.registerTool(

@@ -45,6 +45,23 @@
           "required": false
         }
       ]
+    },
+    {
+      "name": "keyshot_cmf_materials",
+      "title": "Author CMF materials in KeyShot",
+      "description": "Guide an AI agent to translate a CMF (Color, Material, Finish) specification into physical KeyShot material parameters, node graph edits, and multi-variant batch renders.",
+      "arguments": [
+        {
+          "name": "scenePath",
+          "description": "Absolute path to an existing KeyShot scene file to open.",
+          "required": false
+        },
+        {
+          "name": "cmfSpec",
+          "description": "CMF specification, colorways, or finish notes.",
+          "required": false
+        }
+      ]
     }
   ],
   "resources": [
@@ -147,6 +164,10 @@
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
+          "transparentBackground": {
+            "description": "For formats with alpha: true requests transparency; false renders the background. Defaults to opaque for an explicit backgroundColor or its saved copy, otherwise keeps the KeyShot setting. JPEG cannot be transparent.",
+            "type": "boolean"
+          },
           "modelPath": {
             "type": "string",
             "minLength": 1,
@@ -299,7 +320,7 @@
           "environmentName": {
             "type": "string",
             "minLength": 1,
-            "description": "Environment name from the KeyShot library. Cannot be combined with environmentPath."
+            "description": "Exact scene environment name from keyshot_list_environments. Cannot be combined with environmentPath."
           },
           "environmentPath": {
             "type": "string",
@@ -316,6 +337,23 @@
             "minimum": 0,
             "exclusiveMaximum": 360,
             "description": "Environment rotation in degrees, from 0 inclusive to 360 exclusive."
+          },
+          "backgroundColor": {
+            "anyOf": [
+              { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+              {
+                "type": "array",
+                "items": [
+                  { "type": "number", "minimum": 0, "maximum": 1 },
+                  { "type": "number", "minimum": 0, "maximum": 1 },
+                  { "type": "number", "minimum": 0, "maximum": 1 }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ],
+            "description": "Optional solid background color (#RRGGBB sRGB hex or linear [r, g, b] 0..1)."
           },
           "width": {
             "type": "integer",
@@ -566,6 +604,79 @@
       "execution": { "taskSupport": "forbidden" }
     },
     {
+      "name": "keyshot_list_environments",
+      "title": "List and inspect environments",
+      "description": "List available KeyShot environments and inspect the active environment's name, brightness, rotation, and background color without modifying the scene.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "scenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to an existing KeyShot scene file to open. Input files may be outside the configured output directory."
+          }
+        },
+        "required": ["scenePath"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the requested operation completed successfully."
+          },
+          "data": {
+            "anyOf": [{}, { "type": "null" }],
+            "description": "Operation-specific structured result data, or null when unavailable."
+          },
+          "outputFiles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Absolute paths of images or scene files created by the operation."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Non-fatal conditions the user or agent should review."
+          },
+          "keyshotStdoutTail": {
+            "type": "string",
+            "description": "Truncated tail of KeyShot headless output for diagnostics."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "Human-readable failure reason, or null after success."
+          },
+          "errorCode": {
+            "type": ["string", "null"],
+            "description": "Stable error category for common failures."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Actionable recovery steps for the user or agent."
+          }
+        },
+        "required": [
+          "ok",
+          "outputFiles",
+          "warnings",
+          "keyshotStdoutTail",
+          "error"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": { "taskSupport": "forbidden" }
+    },
+    {
       "name": "keyshot_preview_render",
       "title": "Render an Agent-visible preview",
       "description": "Render a bounded PNG preview from an existing scene and return it directly as MCP image content. Temporary previews are deleted after embedding; an optional safe output path preserves a copy.",
@@ -573,6 +684,10 @@
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
+          "transparentBackground": {
+            "description": "For formats with alpha: true requests transparency; false renders the background. Defaults to opaque for an explicit backgroundColor or its saved copy, otherwise keeps the KeyShot setting. JPEG cannot be transparent.",
+            "type": "boolean"
+          },
           "scenePath": {
             "type": "string",
             "minLength": 1,
@@ -680,6 +795,10 @@
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
+          "transparentBackground": {
+            "description": "For formats with alpha: true requests transparency; false renders the background. Defaults to opaque for an explicit backgroundColor or its saved copy, otherwise keeps the KeyShot setting. JPEG cannot be transparent.",
+            "type": "boolean"
+          },
           "sourcePath": {
             "type": "string",
             "minLength": 1,
@@ -796,6 +915,10 @@
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
+          "transparentBackground": {
+            "description": "For formats with alpha: true requests transparency; false renders the background. Defaults to opaque for an explicit backgroundColor or its saved copy, otherwise keeps the KeyShot setting. JPEG cannot be transparent.",
+            "type": "boolean"
+          },
           "scenePath": {
             "type": "string",
             "minLength": 1,
@@ -922,6 +1045,10 @@
             "items": {
               "type": "object",
               "properties": {
+                "transparentBackground": {
+                  "description": "For formats with alpha: true requests transparency; false renders the background. Defaults to opaque for an explicit backgroundColor or its saved copy, otherwise keeps the KeyShot setting. JPEG cannot be transparent.",
+                  "type": "boolean"
+                },
                 "overwrite": {
                   "type": "boolean",
                   "description": "Allow replacing an existing output file. Defaults to false. Input files can never be replaced, even when true."
@@ -1051,6 +1178,10 @@
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
+          "transparentBackground": {
+            "description": "For formats with alpha: true requests transparency; false renders the background. Defaults to opaque for an explicit backgroundColor or its saved copy, otherwise keeps the KeyShot setting. JPEG cannot be transparent.",
+            "type": "boolean"
+          },
           "scenePath": {
             "type": "string",
             "minLength": 1,
@@ -1172,6 +1303,10 @@
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
+          "transparentBackground": {
+            "description": "For formats with alpha: true requests transparency; false renders the background. Defaults to opaque for an explicit backgroundColor or its saved copy, otherwise keeps the KeyShot setting. JPEG cannot be transparent.",
+            "type": "boolean"
+          },
           "scenePath": {
             "type": "string",
             "minLength": 1,
@@ -1226,6 +1361,300 @@
           }
         },
         "required": ["scenePath", "outputDir"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the requested operation completed successfully."
+          },
+          "data": {
+            "anyOf": [{}, { "type": "null" }],
+            "description": "Operation-specific structured result data, or null when unavailable."
+          },
+          "outputFiles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Absolute paths of images or scene files created by the operation."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Non-fatal conditions the user or agent should review."
+          },
+          "keyshotStdoutTail": {
+            "type": "string",
+            "description": "Truncated tail of KeyShot headless output for diagnostics."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "Human-readable failure reason, or null after success."
+          },
+          "errorCode": {
+            "type": ["string", "null"],
+            "description": "Stable error category for common failures."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Actionable recovery steps for the user or agent."
+          }
+        },
+        "required": [
+          "ok",
+          "outputFiles",
+          "warnings",
+          "keyshotStdoutTail",
+          "error"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": { "taskSupport": "forbidden" }
+    },
+    {
+      "name": "keyshot_render_variants",
+      "title": "Render CMF and lighting variants",
+      "description": "Render a matrix of named CMF, material parameter, visibility, and environment variants across one or multiple cameras in a single headless KeyShot session without modifying the source scene.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "transparentBackground": {
+            "description": "For formats with alpha: true requests transparency; false renders the background. Defaults to opaque for an explicit backgroundColor or its saved copy, otherwise keeps the KeyShot setting. JPEG cannot be transparent.",
+            "type": "boolean"
+          },
+          "scenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to an existing KeyShot scene file to open. Input files may be outside the configured output directory."
+          },
+          "outputDir": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Directory for generated render files. Relative paths resolve inside KEYSHOT_OUTPUT_DIR; external paths are rejected by default."
+          },
+          "variants": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Human-readable variant name used in output filenames."
+                },
+                "materialAssignments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "objectName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Target object name. Choose exactly one objectName or objectPath."
+                      },
+                      "objectPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Target object's full scene-tree path. Choose exactly one objectPath or objectName."
+                      },
+                      "presetName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Material preset name from the configured preset library. Choose one material source."
+                      },
+                      "materialName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Material name from the KeyShot library. Choose one material source."
+                      },
+                      "materialPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Absolute path to a native single-material KeyShot MTL file, not a Wavefront OBJ companion MTL. Choose one material source."
+                      }
+                    }
+                  },
+                  "description": "Optional material assignments applied for this variant."
+                },
+                "materialParameters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "allowSharedMaterial": {
+                        "type": "boolean",
+                        "description": "Defaults to false. Set true only after confirming that every object sharing this material should change. Inspect usage with keyshot_get_material first."
+                      },
+                      "materialName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Scene material name to edit. Provide materialName, objectName, or objectPath."
+                      },
+                      "objectName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Scene object name whose material parameters should be edited."
+                      },
+                      "objectPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Full scene-tree path of the object whose material parameters should be edited."
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "propertyNames": { "type": "string", "minLength": 1 },
+                        "additionalProperties": {
+                          "anyOf": [
+                            { "type": "number" },
+                            { "type": "boolean" },
+                            { "type": "string" },
+                            {
+                              "minItems": 2,
+                              "maxItems": 4,
+                              "type": "array",
+                              "items": { "type": "number" }
+                            }
+                          ],
+                          "description": "Parameter value: number, boolean, string (#RRGGBB hex is automatically converted to linear RGB), or numeric tuple [r, g, b]."
+                        },
+                        "description": "Map of material parameters to update for this variant."
+                      }
+                    },
+                    "required": ["parameters"]
+                  },
+                  "description": "Optional material parameter overrides applied for this variant."
+                },
+                "visibility": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "objectName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Scene object name to show or hide. Provide either objectName or objectPath."
+                      },
+                      "objectPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Full scene-tree path of the object to show or hide. Prefer this when names are duplicated."
+                      },
+                      "visible": {
+                        "type": "boolean",
+                        "description": "True to show the object, false to hide it."
+                      }
+                    },
+                    "required": ["visible"]
+                  },
+                  "description": "Optional object visibility toggles applied for this variant."
+                },
+                "environmentName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Exact scene environment name from keyshot_list_environments, instead of environmentPath."
+                },
+                "environmentPath": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Optional local environment file path for this variant."
+                },
+                "brightness": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Optional environment brightness for this variant."
+                },
+                "rotation": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 360,
+                  "description": "Optional environment rotation in degrees for this variant."
+                },
+                "backgroundColor": {
+                  "anyOf": [
+                    { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                    {
+                      "type": "array",
+                      "items": [
+                        { "type": "number", "minimum": 0, "maximum": 1 },
+                        { "type": "number", "minimum": 0, "maximum": 1 },
+                        { "type": "number", "minimum": 0, "maximum": 1 }
+                      ],
+                      "additionalItems": false,
+                      "minItems": 3,
+                      "maxItems": 3
+                    }
+                  ],
+                  "description": "Optional solid background color for this variant."
+                }
+              },
+              "required": ["name"]
+            },
+            "description": "Ordered list of CMF/lighting/visibility variants to render from the base scene."
+          },
+          "cameras": {
+            "minItems": 1,
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "description": "Optional list of saved camera names to render per variant. Cannot be combined with renderAllCameras=true."
+          },
+          "renderAllCameras": {
+            "type": "boolean",
+            "description": "Discover and render all saved cameras for every variant. Defaults to false (renders active camera when cameras is omitted)."
+          },
+          "width": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Render width in pixels. Overrides the selected quality preset when provided."
+          },
+          "height": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Render height in pixels. Overrides the selected quality preset when provided."
+          },
+          "samples": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Maximum render samples. Cannot be combined with maxTimeSeconds and overrides preset sampling when provided."
+          },
+          "maxTimeSeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Maximum render time in seconds. Selects time-based rendering and cannot be combined with samples."
+          },
+          "format": {
+            "type": "string",
+            "enum": ["png", "jpg", "jpeg", "tif", "tiff", "exr"],
+            "description": "Output image format. Defaults to PNG when omitted."
+          },
+          "qualityPreset": {
+            "type": "string",
+            "enum": ["preview", "standard", "final"],
+            "description": "Render quality preset: preview (960x540, 16 samples), standard (1920x1080, 64 samples), or final (3840x2160, 256 samples)."
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Whether existing render files may be replaced. Defaults to false."
+          },
+          "continueOnError": {
+            "default": true,
+            "type": "boolean",
+            "description": "Continue after a setup or camera failure. Defaults to true. Failed setup counts each view of that variant as failed; false skips all subsequent views."
+          }
+        },
+        "required": ["scenePath", "outputDir", "variants"]
       },
       "outputSchema": {
         "type": "object",
@@ -1388,6 +1817,303 @@
       "execution": { "taskSupport": "forbidden" }
     },
     {
+      "name": "keyshot_set_visibility",
+      "title": "Show or hide scene objects",
+      "description": "Show or hide one or more scene objects by name or scene-tree path, then save a new scene copy.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "overwrite": {
+            "type": "boolean",
+            "description": "Allow replacing an existing output file. Defaults to false. Input files can never be replaced, even when true."
+          },
+          "scenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to an existing KeyShot scene file to open. Input files may be outside the configured output directory."
+          },
+          "objectName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Single target object name to show or hide. Omit when using targets."
+          },
+          "objectPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Single target object full scene-tree path. Omit when using targets."
+          },
+          "visible": {
+            "type": "boolean",
+            "description": "Visibility state for a single object target (true to show, false to hide). Omit when using targets."
+          },
+          "targets": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "objectName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Scene object name to show or hide. Provide either objectName or objectPath."
+                },
+                "objectPath": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Full scene-tree path of the object to show or hide. Prefer this when names are duplicated."
+                },
+                "visible": {
+                  "type": "boolean",
+                  "description": "True to show the object, false to hide it."
+                }
+              },
+              "required": ["visible"]
+            },
+            "description": "Optional batch of object visibility updates applied in one headless pass."
+          },
+          "outputScenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination path for a saved scene copy, never an input file. Existing files are rejected unless overwrite=true. Must stay inside KEYSHOT_OUTPUT_DIR unless external outputs are explicitly enabled."
+          }
+        },
+        "required": ["scenePath", "outputScenePath"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the requested operation completed successfully."
+          },
+          "data": {
+            "anyOf": [{}, { "type": "null" }],
+            "description": "Operation-specific structured result data, or null when unavailable."
+          },
+          "outputFiles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Absolute paths of images or scene files created by the operation."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Non-fatal conditions the user or agent should review."
+          },
+          "keyshotStdoutTail": {
+            "type": "string",
+            "description": "Truncated tail of KeyShot headless output for diagnostics."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "Human-readable failure reason, or null after success."
+          },
+          "errorCode": {
+            "type": ["string", "null"],
+            "description": "Stable error category for common failures."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Actionable recovery steps for the user or agent."
+          }
+        },
+        "required": [
+          "ok",
+          "outputFiles",
+          "warnings",
+          "keyshotStdoutTail",
+          "error"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": { "taskSupport": "forbidden" }
+    },
+    {
+      "name": "keyshot_list_materials",
+      "title": "List scene and library materials",
+      "description": "List materials currently in a scene and/or in the local KeyShot material library with optional substring filtering and pagination limit.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "scenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional KeyShot scene file to inspect scene materials. Required when scope includes scene."
+          },
+          "scope": {
+            "type": "string",
+            "enum": ["scene", "library", "all"],
+            "description": "Which material collections to list: scene, library, or all. Defaults to all when scenePath is provided, otherwise library."
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional case-insensitive substring filter for material names."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000,
+            "description": "Maximum number of material names returned per collection. Defaults to 200."
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the requested operation completed successfully."
+          },
+          "data": {
+            "anyOf": [{}, { "type": "null" }],
+            "description": "Operation-specific structured result data, or null when unavailable."
+          },
+          "outputFiles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Absolute paths of images or scene files created by the operation."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Non-fatal conditions the user or agent should review."
+          },
+          "keyshotStdoutTail": {
+            "type": "string",
+            "description": "Truncated tail of KeyShot headless output for diagnostics."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "Human-readable failure reason, or null after success."
+          },
+          "errorCode": {
+            "type": ["string", "null"],
+            "description": "Stable error category for common failures."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Actionable recovery steps for the user or agent."
+          }
+        },
+        "required": [
+          "ok",
+          "outputFiles",
+          "warnings",
+          "keyshotStdoutTail",
+          "error"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": { "taskSupport": "forbidden" }
+    },
+    {
+      "name": "keyshot_get_material",
+      "title": "Inspect material parameters and graph",
+      "description": "Inspect a scene material (by material name or target object) to read its type, editable parameters, and node graph structure without modifying the scene.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "scenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to an existing KeyShot scene file to open. Input files may be outside the configured output directory."
+          },
+          "materialName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Scene material name to inspect. Provide materialName, objectName, or objectPath."
+          },
+          "objectName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Scene object name whose assigned material should be inspected."
+          },
+          "objectPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Full scene-tree path of the object whose assigned material should be inspected."
+          }
+        },
+        "required": ["scenePath"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the requested operation completed successfully."
+          },
+          "data": {
+            "anyOf": [{}, { "type": "null" }],
+            "description": "Operation-specific structured result data, or null when unavailable."
+          },
+          "outputFiles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Absolute paths of images or scene files created by the operation."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Non-fatal conditions the user or agent should review."
+          },
+          "keyshotStdoutTail": {
+            "type": "string",
+            "description": "Truncated tail of KeyShot headless output for diagnostics."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "Human-readable failure reason, or null after success."
+          },
+          "errorCode": {
+            "type": ["string", "null"],
+            "description": "Stable error category for common failures."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Actionable recovery steps for the user or agent."
+          }
+        },
+        "required": [
+          "ok",
+          "outputFiles",
+          "warnings",
+          "keyshotStdoutTail",
+          "error"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": { "taskSupport": "forbidden" }
+    },
+    {
       "name": "keyshot_apply_material",
       "title": "Apply a KeyShot material",
       "description": "Apply a KeyShot library material or local material file to a specific object, then save the edited scene.",
@@ -1431,6 +2157,388 @@
           }
         },
         "required": ["scenePath", "outputScenePath"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the requested operation completed successfully."
+          },
+          "data": {
+            "anyOf": [{}, { "type": "null" }],
+            "description": "Operation-specific structured result data, or null when unavailable."
+          },
+          "outputFiles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Absolute paths of images or scene files created by the operation."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Non-fatal conditions the user or agent should review."
+          },
+          "keyshotStdoutTail": {
+            "type": "string",
+            "description": "Truncated tail of KeyShot headless output for diagnostics."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "Human-readable failure reason, or null after success."
+          },
+          "errorCode": {
+            "type": ["string", "null"],
+            "description": "Stable error category for common failures."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Actionable recovery steps for the user or agent."
+          }
+        },
+        "required": [
+          "ok",
+          "outputFiles",
+          "warnings",
+          "keyshotStdoutTail",
+          "error"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": { "taskSupport": "forbidden" }
+    },
+    {
+      "name": "keyshot_set_material_parameters",
+      "title": "Edit material CMF parameters",
+      "description": "Modify physical parameters on a scene material (such as color/diffuse with automatic #RRGGBB sRGB-to-linear conversion, roughness, metallic, or IOR) and save a new scene copy.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "allowSharedMaterial": {
+            "type": "boolean",
+            "description": "Defaults to false. Set true only after confirming that every object sharing this material should change. Inspect usage with keyshot_get_material first."
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Allow replacing an existing output file. Defaults to false. Input files can never be replaced, even when true."
+          },
+          "scenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to an existing KeyShot scene file to open. Input files may be outside the configured output directory."
+          },
+          "materialName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Scene material name to edit. Provide materialName, objectName, or objectPath."
+          },
+          "objectName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Scene object name whose assigned material should be edited."
+          },
+          "objectPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Full scene-tree path of the object whose assigned material should be edited."
+          },
+          "parameters": {
+            "type": "object",
+            "propertyNames": { "type": "string", "minLength": 1 },
+            "additionalProperties": {
+              "anyOf": [
+                { "type": "number" },
+                { "type": "boolean" },
+                { "type": "string" },
+                {
+                  "minItems": 2,
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": { "type": "number" }
+                }
+              ],
+              "description": "Parameter value: number, boolean, string (#RRGGBB hex is automatically converted to linear RGB), or numeric tuple [r, g, b]."
+            },
+            "description": "Map of material parameter names to values (for example diffuse/color as #RRGGBB or [r,g,b], roughness, metallic, ior)."
+          },
+          "outputScenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination path for a saved scene copy, never an input file. Existing files are rejected unless overwrite=true. Must stay inside KEYSHOT_OUTPUT_DIR unless external outputs are explicitly enabled."
+          }
+        },
+        "required": ["scenePath", "parameters", "outputScenePath"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the requested operation completed successfully."
+          },
+          "data": {
+            "anyOf": [{}, { "type": "null" }],
+            "description": "Operation-specific structured result data, or null when unavailable."
+          },
+          "outputFiles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Absolute paths of images or scene files created by the operation."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Non-fatal conditions the user or agent should review."
+          },
+          "keyshotStdoutTail": {
+            "type": "string",
+            "description": "Truncated tail of KeyShot headless output for diagnostics."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "Human-readable failure reason, or null after success."
+          },
+          "errorCode": {
+            "type": ["string", "null"],
+            "description": "Stable error category for common failures."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Actionable recovery steps for the user or agent."
+          }
+        },
+        "required": [
+          "ok",
+          "outputFiles",
+          "warnings",
+          "keyshotStdoutTail",
+          "error"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": { "taskSupport": "forbidden" }
+    },
+    {
+      "name": "keyshot_rename_material",
+      "title": "Rename a scene material",
+      "description": "Rename an existing material in a KeyShot scene and save the edited scene copy.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "allowSharedMaterial": {
+            "type": "boolean",
+            "description": "Defaults to false. Set true only after confirming that every object sharing this material should change. Inspect usage with keyshot_get_material first."
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Allow replacing an existing output file. Defaults to false. Input files can never be replaced, even when true."
+          },
+          "scenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to an existing KeyShot scene file to open. Input files may be outside the configured output directory."
+          },
+          "materialName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Existing scene material name to rename."
+          },
+          "newName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New name for the material."
+          },
+          "outputScenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination path for a saved scene copy, never an input file. Existing files are rejected unless overwrite=true. Must stay inside KEYSHOT_OUTPUT_DIR unless external outputs are explicitly enabled."
+          }
+        },
+        "required": ["scenePath", "materialName", "newName", "outputScenePath"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the requested operation completed successfully."
+          },
+          "data": {
+            "anyOf": [{}, { "type": "null" }],
+            "description": "Operation-specific structured result data, or null when unavailable."
+          },
+          "outputFiles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Absolute paths of images or scene files created by the operation."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Non-fatal conditions the user or agent should review."
+          },
+          "keyshotStdoutTail": {
+            "type": "string",
+            "description": "Truncated tail of KeyShot headless output for diagnostics."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "Human-readable failure reason, or null after success."
+          },
+          "errorCode": {
+            "type": ["string", "null"],
+            "description": "Stable error category for common failures."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Actionable recovery steps for the user or agent."
+          }
+        },
+        "required": [
+          "ok",
+          "outputFiles",
+          "warnings",
+          "keyshotStdoutTail",
+          "error"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": { "taskSupport": "forbidden" }
+    },
+    {
+      "name": "keyshot_edit_material_graph",
+      "title": "Edit a material node graph",
+      "description": "Add, connect, disconnect, or remove shader nodes in a scene material graph in one headless pass, then save the edited scene copy.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "allowSharedMaterial": {
+            "type": "boolean",
+            "description": "Defaults to false. Set true only after confirming that every object sharing this material should change. Inspect usage with keyshot_get_material first."
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Allow replacing an existing output file. Defaults to false. Input files can never be replaced, even when true."
+          },
+          "scenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to an existing KeyShot scene file to open. Input files may be outside the configured output directory."
+          },
+          "materialName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Scene material name whose node graph should be edited. Provide materialName, objectName, or objectPath."
+          },
+          "objectName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Scene object name whose assigned material graph should be edited."
+          },
+          "objectPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Full scene-tree path of the object whose assigned material graph should be edited."
+          },
+          "operations": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": ["add_node", "connect", "disconnect", "remove_node"],
+                  "description": "Material graph edit action: add_node, connect, disconnect, or remove_node."
+                },
+                "nodeType": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "KeyShot shader type for add_node, e.g. ColorInvert or lux_color_invert."
+                },
+                "nodeId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Target node identifier or alias (used by add_node as alias, or by remove_node/disconnect)."
+                },
+                "sourceNode": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Source node ID or alias when action is connect."
+                },
+                "sourceOutput": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Optional source output port name when action is connect."
+                },
+                "targetNode": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "For connect or disconnect, use 'surface' for the active shader, 'root' for the material, or a node ID or alias."
+                },
+                "targetInput": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Target input port name when action is connect or disconnect."
+                },
+                "parameters": {
+                  "type": "object",
+                  "propertyNames": { "type": "string", "minLength": 1 },
+                  "additionalProperties": {
+                    "anyOf": [
+                      { "type": "number" },
+                      { "type": "boolean" },
+                      { "type": "string" },
+                      {
+                        "minItems": 2,
+                        "maxItems": 4,
+                        "type": "array",
+                        "items": { "type": "number" }
+                      }
+                    ],
+                    "description": "Parameter value: number, boolean, string (#RRGGBB hex is automatically converted to linear RGB), or numeric tuple [r, g, b]."
+                  },
+                  "description": "Optional initial parameters to set on a newly added node when action is add_node."
+                }
+              },
+              "required": ["action"]
+            },
+            "description": "Ordered list of material graph edits (add_node, connect, disconnect, remove_node)."
+          },
+          "outputScenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination path for a saved scene copy, never an input file. Existing files are rejected unless overwrite=true. Must stay inside KEYSHOT_OUTPUT_DIR unless external outputs are explicitly enabled."
+          }
+        },
+        "required": ["scenePath", "operations", "outputScenePath"]
       },
       "outputSchema": {
         "type": "object",
@@ -1793,6 +2901,111 @@
       "execution": { "taskSupport": "forbidden" }
     },
     {
+      "name": "keyshot_fit_camera",
+      "title": "Auto-frame a KeyShot camera",
+      "description": "Refit the active or a named perspective camera to the scene's world-space bounding box for a target aspect ratio and edge padding, then save the edited scene copy.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "overwrite": {
+            "type": "boolean",
+            "description": "Allow replacing an existing output file. Defaults to false. Input files can never be replaced, even when true."
+          },
+          "scenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path to an existing KeyShot scene file to open. Input files may be outside the configured output directory."
+          },
+          "cameraName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional saved camera name to activate and refit. Omit to fit the active camera."
+          },
+          "width": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Target render width in pixels used to compute the framing aspect ratio. Defaults to 1920."
+          },
+          "height": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Target render height in pixels used to compute the framing aspect ratio. Defaults to 1080."
+          },
+          "padding": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 0.45,
+            "description": "Edge margin ratio on each side of the frame (0 to <0.45). Defaults to 0.1 (10% margin)."
+          },
+          "outputScenePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Destination path for a saved scene copy, never an input file. Existing files are rejected unless overwrite=true. Must stay inside KEYSHOT_OUTPUT_DIR unless external outputs are explicitly enabled."
+          }
+        },
+        "required": ["scenePath", "outputScenePath"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when the requested operation completed successfully."
+          },
+          "data": {
+            "anyOf": [{}, { "type": "null" }],
+            "description": "Operation-specific structured result data, or null when unavailable."
+          },
+          "outputFiles": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Absolute paths of images or scene files created by the operation."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Non-fatal conditions the user or agent should review."
+          },
+          "keyshotStdoutTail": {
+            "type": "string",
+            "description": "Truncated tail of KeyShot headless output for diagnostics."
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "Human-readable failure reason, or null after success."
+          },
+          "errorCode": {
+            "type": ["string", "null"],
+            "description": "Stable error category for common failures."
+          },
+          "suggestions": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Actionable recovery steps for the user or agent."
+          }
+        },
+        "required": [
+          "ok",
+          "outputFiles",
+          "warnings",
+          "keyshotStdoutTail",
+          "error"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": { "taskSupport": "forbidden" }
+    },
+    {
       "name": "keyshot_list_camera_presets",
       "title": "List camera presets",
       "description": "Read the configured camera preset JSON and return valid standard or absolute camera presets without opening KeyShot.",
@@ -1953,7 +3166,7 @@
     {
       "name": "keyshot_set_environment",
       "title": "Set the KeyShot environment",
-      "description": "Select an environment by library name or local file, optionally change brightness and rotation, and save the edited scene.",
+      "description": "Select an environment by library name or local file, optionally change brightness, rotation, or background color, and save the edited scene.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1970,7 +3183,7 @@
           "environmentName": {
             "type": "string",
             "minLength": 1,
-            "description": "Environment name from the KeyShot library. Cannot be combined with environmentPath."
+            "description": "Exact scene environment name from keyshot_list_environments. Cannot be combined with environmentPath."
           },
           "environmentPath": {
             "type": "string",
@@ -1987,6 +3200,23 @@
             "minimum": 0,
             "exclusiveMaximum": 360,
             "description": "Environment rotation in degrees, from 0 inclusive to 360 exclusive."
+          },
+          "backgroundColor": {
+            "anyOf": [
+              { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+              {
+                "type": "array",
+                "items": [
+                  { "type": "number", "minimum": 0, "maximum": 1 },
+                  { "type": "number", "minimum": 0, "maximum": 1 },
+                  { "type": "number", "minimum": 0, "maximum": 1 }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3
+              }
+            ],
+            "description": "Optional solid background color (#RRGGBB sRGB hex or linear [r, g, b] 0..1)."
           },
           "outputScenePath": {
             "type": "string",
@@ -2136,5 +3366,5 @@
       "execution": { "taskSupport": "forbidden" }
     }
   ],
-  "version": "1.0.1"
+  "version": "1.1.0"
 }

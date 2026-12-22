@@ -2,7 +2,7 @@
 name: keyshot-mcp
 author: truman-t3
 description: Install, diagnose, and safely use KeyShot MCP for local product visualization, scene editing, camera control, material assignment, and rendering.
-version: 1.0.1
+version: 1.1.0
 ---
 
 # KeyShot MCP
@@ -48,7 +48,7 @@ use a source build rather than trying to install its target version from npm.
 1. Confirm Node.js 20 or newer is available.
 2. Confirm KeyShot is installed and locally licensed.
 3. Locate `keyshot_headless.exe`. Prefer its absolute path.
-4. Configure the MCP client to run `npx -y keyshot-mcp@1.0.1` and set
+4. Configure the MCP client to run `npx -y keyshot-mcp@1.1.0` and set
    `KEYSHOT_HEADLESS_EXE`.
 5. Leave `KEYSHOT_OUTPUT_DIR` unset to use
    `<home>/Documents/KeyShot MCP Outputs`, or set a user-approved directory.
@@ -63,7 +63,7 @@ Example configuration:
   "mcpServers": {
     "keyshot": {
       "command": "npx",
-      "args": ["-y", "keyshot-mcp@1.0.1"],
+      "args": ["-y", "keyshot-mcp@1.1.0"],
       "env": {
         "KEYSHOT_HEADLESS_EXE": "C:/Program Files/KeyShot Studio/bin/keyshot_headless.exe"
       }
@@ -78,6 +78,34 @@ Example configuration:
 - Prefer `keyshot_product_render` for an end-to-end model or scene workflow.
 - Use `keyshot_inspect_scene` before object-specific edits when names are unknown.
 - Use `keyshot_list_cameras` before rendering selected cameras.
+- For CMF options, use `keyshot_list_materials` and `keyshot_get_material` first.
+  Inspect `usage.objects`, including hidden parts. Selecting an object does
+  not isolate its material. For a single part, assign a separate material and
+  verify the new usage. On `MATERIAL_SCOPE_REQUIRED`, show the affected parts.
+  Only after the user confirms all linked parts, set `allowSharedMaterial: true`
+  on that edit (inside `variants[].materialParameters[]` for a batch). Never
+  retry automatically with this flag. Stop if the scope cannot be verified.
+- 修改共享材质前，列出受影响的部件，包括已隐藏的对象。只改一件时，先分配独立材质并复查。
+  只有用户确认全部一起改，才在对应编辑项上设置 `allowSharedMaterial: true`。
+- Use `keyshot_set_material_parameters` only for writable, unconnected values
+  and `keyshot_rename_material` for scene names. For `keyshot_edit_material_graph`,
+  inspect the graph again after reopening; IDs may change. Use `surface` for
+  the shader, not the material root. Do not disconnect existing inputs implicitly.
+  When replacing the shader, reconnect `root.surface` before the same edit ends.
+- 更换表面着色器时，在同一次编辑中完成断开和重连，重新打开副本核对实际材质。
+- Use `keyshot_set_visibility` to hide parts in a copy, `keyshot_list_environments`
+  to check lighting and `keyshot_fit_camera` to refit perspective views to the
+  requested aspect ratio.
+- For colorways across cameras, use `keyshot_render_variants`. Each variant
+  starts from the same saved scene. Report failures and skips per variant and
+  camera, and keep successful outputs when retrying. Use only successful
+  entries as images, not planned paths in failed or skipped rows.
+- Use exact scene names from `keyshot_list_environments`. Never substitute
+  another environment silently. For a solid PNG use `backgroundColor`; keep
+  `transparentBackground: false` across previews and renders of moved copies.
+  Use `true` for a transparent PNG, never for JPEG.
+- 用场景中的准确环境名，不静默替换环境。纯色图指定 `backgroundColor`，移动副本后可用
+  `transparentBackground: false` 保留背景。批量结果按方案和机位核对，只把成功项作为成图。
 - Use `keyshot_preview_render` after inspection so the Agent and user can review
   composition, materials, and lighting before a standard or final render.
 - When the user has just saved a GUI scene or asks for the newest saved work, use
@@ -126,6 +154,10 @@ Every tool returns `ok`, operation-specific `data`, `outputFiles`, `warnings`,
    elsewhere as a display workaround.
 7. `imageEmbedded: true` 不代表客户端已显示。可展开详情，或经用户同意另存安全 PNG
    后在本地查看；不链接已删除的临时预览，不为显示而上传图片。
+8. A client timeout does not prove KeyShot stopped. Check for completed views
+   before retrying. Split remaining views into smaller batches. Never treat a
+   temporary frame as a finished image.
+9. 客户端超时不一定意味着 KeyShot 已停止。先检查已完成的机位，只分批补渲缺失的图片。
 
 ## Recommended feedback loop
 

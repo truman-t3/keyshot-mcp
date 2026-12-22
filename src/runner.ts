@@ -5,6 +5,10 @@ import type { ServerConfig } from "./config.js";
 import { localFailure, withErrorGuidance } from "./result.js";
 import { assertOutputFilesSafe, normalizeOutputPaths } from "./output-paths.js";
 import { allocateAutomaticProductOutputs } from "./output-collisions.js";
+import {
+  hasSolidBackground,
+  rememberSolidBackground,
+} from "./scene-background.js";
 import type { KeyShotRequest, KeyShotResult } from "./types.js";
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -81,13 +85,7 @@ async function runKeyShot(
   const requestDir = await fs.mkdtemp(path.join(config.tmpDir, "run-"));
   const argsPath = path.join(requestDir, "args.json");
   const resultPath = path.join(requestDir, "result.json");
-  const payload = {
-    ...normalizedRequest,
-    defaults: {
-      outputDir: config.keyshotOutputDir,
-      allowExternalOutputs: config.keyshotAllowExternalOutputs,
-    },
-  };
+  let renderStageDir: string | undefined;
 
   const args = [
     ...config.keyshotLicenseArgs,
@@ -100,6 +98,27 @@ async function runKeyShot(
   ];
 
   try {
+    renderStageDir = await createRenderStage(config, normalizedRequest);
+    const source =
+      normalizedRequest.scenePath ?? normalizedRequest.baseScenePath;
+    const copy = normalizedRequest.outputScenePath;
+    const solid =
+      normalizedRequest.backgroundColor !== undefined ||
+      (Boolean(renderStageDir || copy) &&
+        typeof source === "string" &&
+        !normalizedRequest.environmentPath &&
+        !normalizedRequest.environmentName &&
+        (await hasSolidBackground(config.keyshotOutputDir, source)));
+    const payload = {
+      ...normalizedRequest,
+      transparentBackground:
+        normalizedRequest.transparentBackground ?? (solid ? false : undefined),
+      defaults: {
+        outputDir: config.keyshotOutputDir,
+        allowExternalOutputs: config.keyshotAllowExternalOutputs,
+        renderStageDir,
+      },
+    };
     await fs.writeFile(argsPath, JSON.stringify(payload, null, 2), {
       encoding: "utf8",
       mode: 0o600,
@@ -166,6 +185,17 @@ async function runKeyShot(
     }
 
     parsed.keyshotStdoutTail = stdoutTail || parsed.keyshotStdoutTail || "";
+    if (
+      solid &&
+      typeof copy === "string" &&
+      parsed.outputFiles.includes(copy)
+    ) {
+      await rememberSolidBackground(
+        config.keyshotOutputDir,
+        copy,
+        parsed.warnings,
+      );
+    }
     if (stderrTail)
       parsed.warnings = [...parsed.warnings, `stderr: ${stderrTail}`];
 
@@ -179,10 +209,48 @@ async function runKeyShot(
 
     return withErrorGuidance(parsed);
   } finally {
+    // A killed headless process cannot run the bridge's finally block.
+    if (renderStageDir)
+      await cleanupRenderStage(renderStageDir).catch(() => undefined);
     // Best-effort cleanup of temporary request and result files.
     await cleanupTmp([argsPath, resultPath]).catch(() => undefined);
     await fs.rmdir(requestDir).catch(() => undefined);
   }
+}
+
+async function createRenderStage(
+  config: ServerConfig,
+  request: KeyShotRequest,
+) {
+  if (
+    ![
+      "render",
+      "batch_render",
+      "render_all_cameras",
+      "render_variants",
+      "product_render",
+    ].includes(request.operation)
+  )
+    return;
+  const directory =
+    typeof request.outputPath === "string"
+      ? path.dirname(request.outputPath)
+      : typeof request.outputDir === "string"
+        ? request.outputDir
+        : config.keyshotOutputDir;
+  await fs.mkdir(directory, { recursive: true });
+  return fs.mkdtemp(
+    path.join(await fs.realpath(directory), ".keyshot-mcp-render-"),
+  );
+}
+
+async function cleanupRenderStage(directory: string) {
+  if ((await fs.realpath(directory)) !== directory) return;
+  for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
+    if (entry.isFile() && /^frame\.(png|jpe?g|tiff?|exr)$/i.test(entry.name))
+      await fs.unlink(path.join(directory, entry.name));
+  }
+  await fs.rmdir(directory);
 }
 
 async function cleanupTmp(paths: string[]): Promise<void> {

@@ -3,6 +3,7 @@ import math
 import os
 import re
 import sys
+import tempfile
 import traceback
 
 try:
@@ -35,22 +36,40 @@ def main():
             data = inspect_scene()
         elif operation == "list_cameras":
             data = list_cameras()
+        elif operation == "list_environments":
+            data = list_environments()
+        elif operation == "list_materials":
+            data = list_materials(payload)
+        elif operation == "get_material":
+            data = get_material(payload, warnings)
         elif operation == "render":
             data = render(payload, output_files, warnings)
         elif operation == "batch_render":
             data = batch_render(payload, output_files, warnings)
         elif operation == "render_all_cameras":
             data = render_all_cameras(payload, output_files, warnings)
+        elif operation == "render_variants":
+            data = render_variants(payload, output_files, warnings)
         elif operation == "product_render":
             data = product_render(payload, output_files, warnings)
         elif operation == "import_model":
             data = import_model(payload, output_files, warnings)
+        elif operation == "set_visibility":
+            data = set_visibility(payload, output_files, warnings)
         elif operation == "apply_material":
             data = apply_material(payload, output_files, warnings)
+        elif operation == "set_material_parameters":
+            data = set_material_parameters(payload, output_files, warnings)
+        elif operation == "rename_material":
+            data = rename_material(payload, output_files, warnings)
+        elif operation == "edit_material_graph":
+            data = edit_material_graph(payload, output_files, warnings)
         elif operation == "set_camera":
             data = set_camera(payload, output_files, warnings)
         elif operation == "set_standard_camera":
             data = set_standard_camera(payload, output_files, warnings)
+        elif operation == "fit_camera":
+            data = fit_camera(payload, output_files, warnings)
         elif operation == "set_environment":
             data = set_environment(payload, output_files, warnings)
         elif operation == "save_scene":
@@ -61,9 +80,17 @@ def main():
         operation_error = None
         if operation == "render_all_cameras" and data.get("failed", 0) > 0:
             operation_error = "%s of %s camera render(s) failed." % (data["failed"], data["total"])
+        elif operation == "render_variants" and data.get("failed", 0) > 0:
+            operation_error = "%s of %s variant render(s) failed." % (data["failed"], data["total"])
+            failed = [r for r in data["results"] if r["error"]]
+            if failed:
+                first = next((r for r in failed if r.get("usage")), failed[0])
+                operation_error += " " + first["error"]
         elif operation == "product_render":
             operation_error = data.get("operationError")
         write_result(result_path, operation_error is None, data, output_files, warnings, operation_error)
+    except SharedMaterialError as exc:
+        write_result(result_path, False, exc.details, output_files, warnings, str(exc))
     except Exception as exc:
         warnings.append(traceback.format_exc())
         write_result(result_path, False, None, output_files, warnings, str(exc))
@@ -135,6 +162,60 @@ def camera_names():
     return names
 
 
+def check_render_file(filename, extension):
+    # Detect interrupted writes before publishing; this is not a full decoder.
+    if os.path.islink(filename) or not os.path.isfile(filename) or os.path.getsize(filename) < 16:
+        raise RuntimeError("Incomplete render: missing or empty image.")
+    with open(filename, "rb") as image:
+        header = image.read(16)
+        image.seek(-12, os.SEEK_END)
+        trailer = image.read()
+    if extension == ".png":
+        valid = (header == b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" and
+                 trailer == b"\x00\x00\x00\x00IEND\xaeB\x60\x82")
+    elif extension in (".jpg", ".jpeg"):
+        valid = header.startswith(b"\xff\xd8") and trailer.endswith(b"\xff\xd9")
+    elif extension in (".tif", ".tiff"):
+        valid = header.startswith((b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"))
+    else:
+        valid = header.startswith(b"\x76\x2f\x31\x01")
+    if not valid:
+        raise RuntimeError("Incomplete render: invalid or truncated %s image." % extension)
+
+
+def publish_render(payload, output_path, width, height, render_options, warnings):
+    # Keep the staging file on the destination volume, so publication is atomic.
+    parent = os.path.realpath(os.path.dirname(os.path.abspath(output_path)))
+    extension = os.path.splitext(output_path)[1].lower() or "." + (payload.get("format") or "png")
+    if extension not in (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".exr"):
+        raise RuntimeError("Unsupported render file extension: %s" % extension)
+    stage = (payload.get("defaults") or {}).get("renderStageDir")
+    if stage and (os.path.islink(stage) or not same_file(os.path.dirname(os.path.realpath(stage)), parent)):
+        raise RuntimeError("Render staging directory must be inside the destination directory.")
+    directory = stage or tempfile.mkdtemp(dir=parent, prefix=".keyshot-mcp-render-")
+    temporary = os.path.join(directory, "frame" + extension)
+    if os.path.lexists(temporary):
+        raise RuntimeError("Render staging file already exists.")
+    try:
+        render_image(temporary, width, height, render_options)
+        check_render_file(temporary, extension)
+        assert_output_file_safe(output_path, payload, "outputPath")
+        if payload.get("overwrite") is True:
+            os.replace(temporary, output_path)
+        elif os.name == "nt":
+            os.rename(temporary, output_path)  # Windows refuses an existing destination.
+        else:
+            os.link(temporary, output_path)  # POSIX rename would overwrite a racing writer.
+    finally:
+        try:
+            if os.path.lexists(temporary):
+                os.unlink(temporary)
+            if not stage:
+                os.rmdir(directory)
+        except OSError as exc:
+            warnings.append("Could not clean temporary render %s: %s" % (temporary, exc))
+
+
 def render(payload, output_files, warnings):
     output_path = payload.get("outputPath") or default_output_path(payload, "render", payload.get("format") or "png")
     assert_output_file_safe(output_path, payload, "outputPath")
@@ -160,23 +241,16 @@ def render(payload, output_files, warnings):
     if samples is not None and max_time is not None:
         raise RuntimeError("samples and maxTimeSeconds cannot be used together; choose one render mode.")
 
-    render_options = build_render_options(samples, max_time)
-
-    if render_options is None:
-        call_variants(
-            "render image",
-            lambda: lux.renderImage(output_path, width, height),
-            lambda: lux.renderImage(output_path),
-        )
-    else:
-        # Current KeyShot versions accept a RenderOptions object. Keep positional
-        # and keyword variants for older headless scripting builds.
-        call_variants(
-            "render image with options",
-            lambda: lux.renderImage(output_path, width, height, opts=render_options),
-            lambda: lux.renderImage(output_path, width, height, render_options),
-            lambda: lux.renderImage(output_path, opts=render_options),
-        )
+    alpha = payload.get("transparentBackground")
+    if alpha is None and payload.get("backgroundColor") is not None:
+        alpha = False
+    extension = os.path.splitext(output_path)[1].lower().lstrip(".") or payload.get("format")
+    if extension in ("jpg", "jpeg"):
+        if alpha:
+            raise RuntimeError("JPEG cannot have a transparent background. Choose PNG or turn off transparency.")
+        alpha = None
+    render_options = build_render_options(samples, max_time, alpha)
+    publish_render(payload, output_path, width, height, render_options, warnings)
 
     output_files.append(output_path)
     return {
@@ -187,6 +261,26 @@ def render(payload, output_files, warnings):
         "maxTimeSeconds": max_time,
         "qualityPreset": payload.get("qualityPreset"),
     }
+
+
+def render_image(filename, width, height, options):
+    # Retry only signature mismatches, never a failed or partially written render.
+    calls = (
+        (lambda: lux.renderImage(filename, width, height), lambda: lux.renderImage(filename))
+        if options is None else (
+            lambda: lux.renderImage(filename, width, height, opts=options),
+            lambda: lux.renderImage(filename, width, height, options),
+            lambda: lux.renderImage(filename, opts=options),
+        )
+    )
+    for index, call in enumerate(calls):
+        try:
+            if call() is False:
+                raise RuntimeError("Incomplete render: KeyShot returned false.")
+            return
+        except TypeError:
+            if index == len(calls) - 1 or os.path.lexists(filename):
+                raise
 
 
 def batch_render(payload, output_files, warnings):
@@ -379,7 +473,7 @@ def product_render(payload, output_files, warnings):
 
     environment_requested = any(
         payload.get(name) is not None
-        for name in ("environmentName", "environmentPath", "brightness", "rotation")
+        for name in ("environmentName", "environmentPath", "brightness", "rotation", "backgroundColor")
     )
     try:
         environment_data = set_environment(payload, output_files, warnings, persist=False) if environment_requested else None
@@ -471,7 +565,7 @@ def configure_product_camera(payload, output_files, warnings):
     return None
 
 
-def product_camera_frame(bounds, position, look_at, up, field_of_view, width, height):
+def product_camera_frame(bounds, position, look_at, up, field_of_view, width, height, padding=0.1):
     def vector(value):
         if all(hasattr(value, axis) for axis in ("x", "y", "z")):
             components = (getattr(value, axis) for axis in ("x", "y", "z"))
@@ -507,8 +601,11 @@ def product_camera_frame(bounds, position, look_at, up, field_of_view, width, he
     right = unit(cross(up, backward))
     vertical = unit(cross(backward, right))
     center = tuple((lower[i] + upper[i]) / 2 for i in range(3))
-    # KeyShot's perspective FOV is horizontal. Reserve ten percent on every edge.
-    tan_horizontal = math.tan(math.radians(field_of_view) / 2) * 0.8
+    padding = float(padding)
+    if not math.isfinite(padding) or not (0.0 <= padding < 0.45):
+        raise RuntimeError("Camera framing padding must be between 0 and 0.45")
+    # KeyShot's perspective FOV is horizontal. Reserve padding on every edge.
+    tan_horizontal = math.tan(math.radians(field_of_view) / 2) * (1.0 - 2.0 * padding)
     tan_vertical = tan_horizontal * height / width
     distance = 0.0
     for x in (lower[0], upper[0]):
@@ -524,7 +621,7 @@ def product_camera_frame(bounds, position, look_at, up, field_of_view, width, he
         "lookAt": center,
         "distance": distance,
         "bounds": (lower, upper),
-        "padding": 0.1,
+        "padding": padding,
         "width": width,
         "height": height,
     }
@@ -631,7 +728,7 @@ def import_model_current(payload, warnings):
 
 
 def open_scene(scene_path, warnings):
-    call_variants(
+    call_non_false_variants(
         "open base scene",
         lambda: lux.openScene(scene_path),
         lambda: lux.openFile(scene_path),
@@ -870,55 +967,109 @@ def set_standard_camera(payload, output_files, warnings, persist=True):
     return data
 
 
+def select_environment(name, filename):
+    if name and filename:
+        raise RuntimeError("Choose either environmentName or environmentPath, not both.")
+    if filename:
+        if not os.path.isfile(filename):
+            raise RuntimeError("Environment file not found: %s" % filename)
+        env = active_environment()
+        call_non_false_variants(
+            "set environment file",
+            lambda: env.setLightingEnvironment(filename),
+            lambda: lux.setEnvironment(filename),
+            lambda: lux.loadEnvironment(filename),
+            lambda: lux.importEnvironment(filename),
+        )
+        active = first_non_none(lambda: active_environment().getLightingEnvironment(),
+                                lambda: lux.getLightingEnvironment())
+        if not isinstance(active, str) or not active or not same_file(active, filename):
+            raise RuntimeError("Cannot verify active environment file: %s" % filename)
+        return
+
+    names = safe_list_call("getEnvironments")
+    if names and all(isinstance(item, str) for item in names) and name not in names:
+        raise RuntimeError("Environment not found in scene: %s" % name)
+    call_non_false_variants(
+        "set environment name",
+        lambda: lux.setActiveEnvironment(name),
+        lambda: lux.setEnvironment(name),
+        lambda: lux.setEnvironmentByName(name),
+    )
+    env = active_environment()
+    active = first_non_none(lambda: env.getName(), lambda: env.name(), lambda: env.name,
+                            lambda: lux.getActiveEnvironmentName())
+    if active != name:
+        raise RuntimeError("Cannot verify active environment name: %s" % name)
+
+
 def set_environment(payload, output_files, warnings, persist=True):
     output_scene_path = payload.get("outputScenePath")
     environment_name = payload.get("environmentName")
     environment_path = payload.get("environmentPath")
     brightness = payload.get("brightness")
     rotation = payload.get("rotation")
+    background_color = payload.get("backgroundColor")
 
     changed = False
-    if environment_path:
-        if not os.path.exists(environment_path):
-            raise RuntimeError("Environment file not found: %s" % environment_path)
-        call_variants(
-            "set environment file",
-            lambda: lux.setEnvironment(environment_path),
-            lambda: lux.loadEnvironment(environment_path),
-            lambda: lux.importEnvironment(environment_path),
-        )
-        changed = True
-    elif environment_name:
-        call_variants(
-            "set environment name",
-            lambda: lux.setActiveEnvironment(environment_name),
-            lambda: lux.setEnvironment(environment_name),
-            lambda: lux.setEnvironmentByName(environment_name),
-        )
+    if environment_path or environment_name:
+        select_environment(environment_name, environment_path)
         changed = True
 
     if brightness is not None:
         environment = active_environment()
         if environment is not None and hasattr(environment, "setBrightness"):
-            call_variants("set environment brightness", lambda: environment.setBrightness(brightness))
+            call_non_false_variants("set environment brightness", lambda: environment.setBrightness(brightness))
         else:
-            call_variants(
+            call_non_false_variants(
                 "set environment brightness",
                 lambda: lux.setEnvironmentBrightness(brightness),
                 lambda: lux.setEnvironmentPower(brightness),
             )
+        actual = first_non_none(lambda: environment.getBrightness(), lambda: lux.getEnvironmentBrightness())
+        if actual is not None and not math.isclose(actual, brightness, rel_tol=1e-5, abs_tol=1e-5):
+            raise RuntimeError("Cannot verify active environment brightness.")
         changed = True
 
     if rotation is not None:
         environment = active_environment()
         if environment is not None and hasattr(environment, "setRotation"):
-            call_variants("set environment rotation", lambda: environment.setRotation(rotation))
+            call_non_false_variants("set environment rotation", lambda: environment.setRotation(rotation))
         else:
-            call_variants(
+            call_non_false_variants(
                 "set environment rotation",
                 lambda: lux.setEnvironmentRotation(rotation),
                 lambda: lux.rotateEnvironment(rotation),
             )
+        actual = first_non_none(lambda: environment.getRotation(), lambda: lux.getEnvironmentRotation())
+        if actual is not None and abs((actual - rotation + 180) % 360 - 180) > 0.001:
+            raise RuntimeError("Cannot verify active environment rotation.")
+        changed = True
+
+    resolved_bg = None
+    if background_color is not None:
+        resolved_bg = parse_color_value(background_color)
+        environment = active_environment()
+        if environment is not None and hasattr(environment, "setBackgroundColor"):
+            # KeyShot 14.1 truncates fractional environment RGB to integer bytes.
+            use_bytes = byte_background(environment)
+            color = tuple(linear_to_byte(c) for c in resolved_bg) if use_bytes else resolved_bg
+            call_non_false_variants("set background color", lambda: environment.setBackgroundColor(color))
+            if callable(getattr(environment, "getBackgroundColor", None)):
+                actual = environment.getBackgroundColor()
+                if not actual or len(actual) != 3 or not all(
+                    math.isclose(a, b, abs_tol=1e-5) for a, b in zip(actual, color)
+                ):
+                    raise RuntimeError("KeyShot did not apply the requested background color.")
+        else:
+            call_non_false_variants(
+                "set background color",
+                lambda: lux.setBackgroundColor(resolved_bg),
+                lambda: lux.setBackgroundColor(*resolved_bg),
+                lambda: lux.setBackplateColor(resolved_bg),
+            )
+        if hasattr(lux, "setBackgroundType") and hasattr(lux, "BACKGROUND_COLOR"):
+            call_non_false_variants("set background type", lambda: lux.setBackgroundType(lux.BACKGROUND_COLOR))
         changed = True
 
     if not changed:
@@ -929,6 +1080,7 @@ def set_environment(payload, output_files, warnings, persist=True):
         "environmentPath": environment_path,
         "brightness": brightness,
         "rotation": rotation,
+        "backgroundColor": list(resolved_bg) if resolved_bg is not None else None,
     }
     if persist:
         if not output_scene_path:
@@ -1161,7 +1313,7 @@ def save_to(output_scene_path, payload=None):
         raise RuntimeError("outputScenePath is required")
     assert_output_file_safe(output_scene_path, payload or {}, "outputScenePath")
     ensure_parent(output_scene_path)
-    call_variants(
+    call_non_false_variants(
         "save scene",
         lambda: lux.saveScene(output_scene_path),
         lambda: lux.saveFile(output_scene_path),
@@ -1232,8 +1384,8 @@ def is_camera_object(value):
     return any(hasattr(value, method) for method in ("setPosition", "setLookAt", "setUp"))
 
 
-def build_render_options(samples, max_time):
-    if samples is None and max_time is None:
+def build_render_options(samples, max_time, alpha=None):
+    if samples is None and max_time is None and alpha is None:
         return None
 
     get_options = getattr(lux, "getRenderOptions", None)
@@ -1257,6 +1409,11 @@ def build_render_options(samples, max_time):
             lambda: options.setMaxTimeRendering(max_time),
         )
 
+    if alpha is not None:
+        call_non_false_variants("set render alpha channel", lambda: options.setOutputAlphaChannel(alpha))
+        settings = first_success(lambda: options.getDict())
+        if isinstance(settings, dict) and settings.get("output_alpha_channel", alpha) != alpha:
+            raise RuntimeError("KeyShot did not apply the requested render alpha channel.")
     return options
 
 
@@ -1315,6 +1472,797 @@ def write_result(result_path, ok, data, output_files, warnings, error):
             indent=2,
             default=str,
         )
+
+
+
+
+# --- v1.1 Non-GUI Operations ---
+
+HEX_COLOR_RE = re.compile(r"^#([0-9a-fA-F]{6})$")
+
+
+def srgb_channel_to_linear(channel):
+    if channel <= 0.04045:
+        return channel / 12.92
+    return ((channel + 0.055) / 1.055) ** 2.4
+
+
+def linear_to_byte(value):
+    srgb = 12.92 * value if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055
+    return round(255 * srgb)
+
+
+def byte_background(environment):
+    rgb = first_success(lambda: environment.getBackgroundColor())
+    return isinstance(rgb, (tuple, list)) and len(rgb) == 3 and all(type(c) is int for c in rgb)
+
+
+def read_background(environment):
+    if byte_background(environment):
+        return [round(srgb_channel_to_linear(c / 255), 6) for c in environment.getBackgroundColor()]
+    return serialize_value(first_success(lambda: environment.getBackgroundColor(), lambda: lux.getBackgroundColor()))
+
+
+def parse_color_value(value):
+    if isinstance(value, str):
+        match = HEX_COLOR_RE.match(value.strip())
+        if not match:
+            raise RuntimeError("Invalid hex color (expected #RRGGBB): %s" % value)
+        hex_str = match.group(1)
+        rgb = tuple(
+            round(srgb_channel_to_linear(int(hex_str[i:i + 2], 16) / 255.0), 6)
+            for i in (0, 2, 4)
+        )
+        return rgb
+    if isinstance(value, (list, tuple)) and len(value) == 3:
+        channels = tuple(float(c) for c in value)
+        if not all(math.isfinite(c) and 0.0 <= c <= 1.0 for c in channels):
+            raise RuntimeError("Linear RGB color channels must be between 0.0 and 1.0.")
+        return channels
+    raise RuntimeError("Color must be #RRGGBB hex string or linear [r, g, b] in 0..1.")
+
+
+def normalize_parameter_value(value):
+    if isinstance(value, str) and HEX_COLOR_RE.match(value.strip()):
+        return parse_color_value(value)
+    if isinstance(value, list):
+        return tuple(value)
+    return value
+
+
+def list_environments():
+    environments = [serialize_value(env) for env in safe_list_call("getEnvironments")]
+    active = active_environment()
+    active_info = None
+    if active is not None:
+        active_info = {
+            "name": first_success(lambda: active.getName(), lambda: active.name(), lambda: active.name, default=None),
+            "brightness": first_success(lambda: active.getBrightness(), lambda: lux.getEnvironmentBrightness(), default=None),
+            "rotation": first_success(lambda: active.getRotation(), lambda: lux.getEnvironmentRotation(), default=None),
+            "backgroundColor": read_background(active),
+        }
+    else:
+        bg = first_success(lambda: lux.getBackgroundColor(), default=None)
+        brightness = first_success(lambda: lux.getEnvironmentBrightness(), default=None)
+        rotation = first_success(lambda: lux.getEnvironmentRotation(), default=None)
+        if any(v is not None for v in (bg, brightness, rotation)):
+            active_info = {
+                "name": first_success(lambda: lux.getActiveEnvironmentName(), default=None),
+                "brightness": brightness,
+                "rotation": rotation,
+                "backgroundColor": serialize_value(bg),
+            }
+    return {
+        "environments": environments,
+        "count": len(environments),
+        "active": active_info,
+    }
+
+
+def set_visibility(payload, output_files, warnings, persist=True):
+    targets = payload.get("targets")
+    if not targets:
+        targets = [{
+            "objectName": payload.get("objectName"),
+            "objectPath": payload.get("objectPath"),
+            "visible": payload.get("visible"),
+        }]
+
+    updated = []
+    for entry in targets:
+        visible = entry.get("visible")
+        if not isinstance(visible, bool):
+            raise RuntimeError("Visibility target requires a boolean 'visible' field.")
+        target = find_object(entry.get("objectName"), entry.get("objectPath"))
+        if target is None:
+            raise RuntimeError("Object not found. Provide a valid objectName or objectPath.")
+        target_id = first_success(lambda target=target: target.getID(), default=None)
+        if visible:
+            call_non_false_variants(
+                "show object",
+                lambda target=target: target.show(),
+                lambda target=target: target.setVisible(True),
+                lambda target=target, target_id=target_id: lux.setObjectVisibility(
+                    target_id if target_id is not None else target, True
+                ),
+            )
+        else:
+            call_non_false_variants(
+                "hide object",
+                lambda target=target: target.hide(),
+                lambda target=target: target.setVisible(False),
+                lambda target=target, target_id=target_id: lux.setObjectVisibility(
+                    target_id if target_id is not None else target, False
+                ),
+            )
+        if hasattr(target, "isHidden") and target.isHidden() == visible:
+            raise RuntimeError("KeyShot did not apply the requested visibility.")
+        updated.append({"object": describe_object(target), "visible": visible})
+
+    if hasattr(lux, "sync"):
+        lux.sync()
+
+    data = {"updated": updated, "count": len(updated)}
+    if persist:
+        output_scene_path = payload.get("outputScenePath")
+        if not output_scene_path:
+            raise RuntimeError("outputScenePath is required")
+        save_to(output_scene_path, payload)
+        output_files.append(output_scene_path)
+        data["savedScene"] = output_scene_path
+    return data
+
+
+def list_materials(payload):
+    scope = payload.get("scope") or ("all" if payload.get("scenePath") else "library")
+    query = payload.get("query")
+    query_lower = str(query).lower() if query else None
+    limit = int(payload.get("limit") or 200)
+
+    def filter_names(names):
+        if query_lower:
+            names = [n for n in names if query_lower in n.lower()]
+        total = len(names)
+        return names[:limit], total
+
+    scene_mats = []
+    scene_total = 0
+    library_mats = []
+    library_total = 0
+
+    if scope in ("scene", "all"):
+        if not payload.get("scenePath"):
+            raise RuntimeError("scenePath is required to list scene materials.")
+        raw_scene = material_names(call_non_false_variants("list scene materials", lambda: lux.getSceneMaterials()))
+        scene_mats, scene_total = filter_names(raw_scene)
+
+    if scope in ("library", "all"):
+        raw_lib = material_names(call_non_false_variants("list library materials", lambda: lux.getLibraryMaterials()))
+        library_mats, library_total = filter_names(raw_lib)
+
+    return {
+        "scope": scope,
+        "query": query,
+        "limit": limit,
+        "sceneMaterials": scene_mats,
+        "sceneCount": scene_total,
+        "libraryMaterials": library_mats,
+        "libraryCount": library_total,
+    }
+
+
+def resolve_scene_material_name(payload):
+    mat_name = payload.get("materialName")
+    if mat_name:
+        return mat_name
+    target = find_object(payload.get("objectName"), payload.get("objectPath"))
+    if target is None:
+        raise RuntimeError("Object not found. Provide a valid materialName, objectName, or objectPath.")
+    target_id = first_success(lambda: target.getID(), default=None)
+    return read_object_material(target, target_id, required=True)
+
+
+def get_material_handle(material_name):
+    return first_non_none(
+        lambda: lux.getMaterialGraph(material_name),
+        lambda: lux.getMaterial(material_name),
+        lambda: lux.getShader(material_name),
+        default=None,
+    )
+
+
+def surface_node(graph):
+    # A material root owns the name. Its surface input points to the editable shader.
+    root = graph.getRoot()
+    edge = first_success(lambda: root.getInputEdge("surface"))
+    shader = first_success(lambda: edge.getSourceNode()) if edge else None
+    if shader is None:
+        raise RuntimeError("Invalid material graph: no connected surface shader.")
+    return shader
+
+
+def describe_graph(graph, material_name):
+    surface = surface_node(graph)
+    nodes, connections = [], []
+    for node in graph.getNodes():
+        node_id = str(node.getID())
+        params, inputs = {}, []
+        for param in node.getParameters():
+            name = param.getName()
+            inputs.append(name)
+            edge = first_success(lambda: node.getInputEdge(name))
+            if edge:
+                connections.append({"sourceNode": str(edge.getSourceNode().getID()),
+                                    "targetNode": node_id, "targetInput": name})
+            if not param.isPure():
+                params[name] = serialize_value(param.getValue())
+        nodes.append({"id": node_id, "name": node.getName(), "type": node.getType(),
+                      "inputs": inputs, "parameters": params})
+    surface_id = str(surface.getID())
+    return {"materialName": material_name, "type": surface.getType(), "surfaceNode": surface_id,
+            "parameters": next(n["parameters"] for n in nodes if n["id"] == surface_id),
+            "nodes": nodes, "connections": connections}
+
+
+def write_shader_parameter(node, name, value):
+    param = first_success(lambda: node.getParameter(name))
+    if param is None or param.isPure():
+        raise RuntimeError("Cannot set material parameter '%s': not a writable value." % name)
+    if first_success(lambda: node.getInputEdge(name)):
+        raise RuntimeError("Cannot set material parameter '%s': disconnect its input first." % name)
+    current = param.getValue()
+    if isinstance(value, tuple) and len(value) == 3 and param.getType() == getattr(lux, "PARAMETER_TYPE_COLORALPHA", 14):
+        value = value + (current[3],)
+    if param.setValue(value) is False:
+        raise RuntimeError("KeyShot rejected material parameter '%s'." % name)
+    actual = param.getValue()
+    if isinstance(value, (float, int, tuple)):
+        expected = value if isinstance(value, tuple) else (value,)
+        observed = actual if isinstance(actual, (tuple, list)) else (actual,)
+        if len(expected) != len(observed) or not all(
+            math.isclose(x, y, abs_tol=1e-6, rel_tol=1e-6) for x, y in zip(expected, observed)
+        ):
+            raise RuntimeError("KeyShot did not apply material parameter '%s' as requested." % name)
+    return serialize_value(actual)
+
+
+class SharedMaterialError(RuntimeError):
+    def __init__(self, material_name, usage):
+        self.details = {"materialName": material_name, "usage": usage}
+        super().__init__(
+            "Shared material '%s' is used by %d objects. Inspect usage before editing."
+            % (material_name, usage["objectCount"])
+        )
+
+
+def material_usage(material_name):
+    objects = []
+    for node, path in scene_objects():
+        node_id = first_success(lambda: node.getID())
+        if read_object_material(node, node_id) == material_name:
+            objects.append({"objectName": node.getName(), "objectPath": path})
+    return {"shared": len(objects) > 1, "objectCount": len(objects), "objects": objects}
+
+
+def check_material_scope(material_name, payload, warnings):
+    usage = material_usage(material_name)
+    if not usage["objectCount"]:
+        raise RuntimeError("Cannot verify material usage for '%s'. Inspect the scene before editing." % material_name)
+    if usage["shared"]:
+        if payload.get("allowSharedMaterial") is not True:
+            raise SharedMaterialError(material_name, usage)
+        warnings.append("Editing shared material '%s' on %d objects. / 已确认修改共用此材质的全部对象。"
+                        % (material_name, usage["objectCount"]))
+    return usage
+
+
+def get_material(payload, warnings=None):
+    mat_name = resolve_scene_material_name(payload)
+    scene_mats = material_names(first_success(lambda: lux.getSceneMaterials(), default=[]))
+    if scene_mats and mat_name not in scene_mats:
+        raise RuntimeError("Material not found in scene: %s" % mat_name)
+
+    usage = material_usage(mat_name)
+    if usage["shared"] and warnings is not None:
+        warnings.append("Shared material on %d objects. / 多个对象共用此材质，请先确认修改范围。" % usage["objectCount"])
+    handle = get_material_handle(mat_name)
+    if callable(getattr(handle, "getRoot", None)):
+        return dict(describe_graph(handle, mat_name), usage=usage)
+    if handle is None and not callable(getattr(lux, "getMaterialParameters", None)):
+        raise RuntimeError("Material inspection is unsupported: lux.getMaterial is not available.")
+
+    mat_type = None
+    parameters = {}
+    nodes = []
+    connections = []
+
+    if handle is not None:
+        mat_type = first_success(
+            lambda: handle.getType(),
+            lambda: handle.getKind(),
+            lambda: handle.type,
+            default=type(handle).__name__,
+        )
+        raw_params = first_non_none(
+            lambda: handle.getParameters(),
+            lambda: handle.getProperties(),
+            default=None,
+        )
+        if isinstance(raw_params, dict):
+            parameters = {str(k): serialize_value(v) for k, v in raw_params.items()}
+        else:
+            param_names = first_success(lambda: handle.getParameterNames(), default=[]) or []
+            for pname in param_names:
+                parameters[str(pname)] = serialize_value(
+                    first_success(lambda pname=pname: handle.getParameter(pname), default=None)
+                )
+        graph = first_non_none(lambda: handle.getGraph(), lambda: lux.getMaterialGraph(mat_name), default=handle)
+        raw_nodes = first_success(lambda: graph.getNodes(), default=[]) or []
+        nodes = [serialize_value(node) for node in raw_nodes]
+        raw_conns = first_success(lambda: graph.getConnections(), default=[]) or []
+        connections = [serialize_value(conn) for conn in raw_conns]
+    else:
+        raw_params = first_non_none(lambda: lux.getMaterialParameters(mat_name), default={})
+        if isinstance(raw_params, dict):
+            parameters = {str(k): serialize_value(v) for k, v in raw_params.items()}
+
+    return {
+        "materialName": mat_name,
+        "usage": usage,
+        "type": mat_type,
+        "parameters": parameters,
+        "nodes": nodes,
+        "connections": connections,
+    }
+
+
+def set_material_parameters(payload, output_files, warnings, persist=True):
+    mat_name = resolve_scene_material_name(payload)
+    parameters = payload.get("parameters") or {}
+    if not isinstance(parameters, dict) or not parameters:
+        raise RuntimeError("Material parameter update requires a non-empty parameters object.")
+
+    scene_mats = material_names(first_success(lambda: lux.getSceneMaterials(), default=[]))
+    if scene_mats and mat_name not in scene_mats:
+        raise RuntimeError("Material not found in scene: %s" % mat_name)
+
+    usage = check_material_scope(mat_name, payload, warnings)
+    handle = get_material_handle(mat_name)
+    surface = surface_node(handle) if callable(getattr(handle, "getRoot", None)) else None
+    applied = {}
+    for param_name, raw_value in parameters.items():
+        value = normalize_parameter_value(raw_value)
+        if surface is not None:
+            applied[param_name] = write_shader_parameter(surface, param_name, value)
+            continue
+        if handle is not None:
+            call_non_false_variants(
+                "set material parameter '%s'" % param_name,
+                lambda p=param_name, v=value: handle.setParameter(p, v),
+                lambda p=param_name, v=value: handle.setProperty(p, v),
+                lambda p=param_name, v=value: lux.setMaterialParameter(mat_name, p, v),
+            )
+        else:
+            call_non_false_variants(
+                "set material parameter '%s'" % param_name,
+                lambda p=param_name, v=value: lux.setMaterialParameter(mat_name, p, v),
+            )
+        applied[param_name] = list(value) if isinstance(value, tuple) else value
+
+    if hasattr(lux, "sync"):
+        lux.sync()
+
+    data = {
+        "materialName": mat_name,
+        "usage": usage,
+        "appliedParameters": applied,
+    }
+    if persist:
+        output_scene_path = payload.get("outputScenePath")
+        if not output_scene_path:
+            raise RuntimeError("outputScenePath is required")
+        save_to(output_scene_path, payload)
+        output_files.append(output_scene_path)
+        data["savedScene"] = output_scene_path
+    return data
+
+
+def rename_material(payload, output_files, warnings):
+    mat_name = payload.get("materialName")
+    new_name = payload.get("newName")
+    if not mat_name or not new_name:
+        raise RuntimeError("materialName and newName are required.")
+
+    scene_mats = material_names(first_success(lambda: lux.getSceneMaterials(), default=[]))
+    if scene_mats and mat_name not in scene_mats:
+        raise RuntimeError("Material not found in scene: %s" % mat_name)
+
+    if new_name in scene_mats:
+        raise RuntimeError("Material name already in use: %s" % new_name)
+    usage = check_material_scope(mat_name, payload, warnings)
+    handle = get_material_handle(mat_name)
+    if callable(getattr(handle, "getRoot", None)):
+        call_non_false_variants("rename material", lambda: handle.getRoot().setName(new_name))
+        if handle.getMaterialName() != new_name:
+            raise RuntimeError("KeyShot did not apply the requested material name.")
+    elif handle is not None:
+        call_non_false_variants(
+            "rename material",
+            lambda: lux.renameMaterial(mat_name, new_name),
+            lambda: handle.setName(new_name),
+            lambda: handle.rename(new_name),
+        )
+    else:
+        call_non_false_variants(
+            "rename material",
+            lambda: lux.renameMaterial(mat_name, new_name),
+        )
+
+    if hasattr(lux, "sync"):
+        lux.sync()
+
+    output_scene_path = payload.get("outputScenePath")
+    if not output_scene_path:
+        raise RuntimeError("outputScenePath is required")
+    save_to(output_scene_path, payload)
+    output_files.append(output_scene_path)
+    return {
+        "previousName": mat_name,
+        "usage": usage,
+        "newName": new_name,
+        "savedScene": output_scene_path,
+    }
+
+
+def edit_material_graph(payload, output_files, warnings):
+    mat_name = resolve_scene_material_name(payload)
+    operations = payload.get("operations") or []
+    if not operations:
+        raise RuntimeError("Material graph edit requires at least one operation.")
+
+    scene_mats = material_names(first_success(lambda: lux.getSceneMaterials(), default=[]))
+    if scene_mats and mat_name not in scene_mats:
+        raise RuntimeError("Material not found in scene: %s" % mat_name)
+
+    usage = check_material_scope(mat_name, payload, warnings)
+    handle = get_material_handle(mat_name)
+    graph = first_non_none(
+        lambda: lux.getMaterialGraph(mat_name),
+        lambda: handle.getGraph() if handle is not None else None,
+        default=handle,
+    )
+    if graph is None:
+        raise RuntimeError("Material graph editing is unsupported: lux.getMaterialGraph is not available.")
+
+    native = callable(getattr(graph, "newNode", None))
+    aliases = {}
+    results = []
+
+    def resolve_node_ref(ref):
+        if not native:
+            return aliases.get(ref, ref)
+        if ref == "surface":
+            return surface_node(graph).getID()
+        if ref == "root":
+            return graph.getRoot().getID()
+        node_id = aliases.get(ref, ref)
+        if not str(node_id).isdigit() or not first_success(lambda: graph.getNodeFromID(int(node_id))):
+            raise RuntimeError("Unknown material graph node: %s" % ref)
+        return int(node_id)
+
+    for idx, op in enumerate(operations):
+        action = op.get("action")
+        if action == "add_node":
+            node_type = op.get("nodeType")
+            alias = op.get("nodeId")
+            if alias and (alias in aliases or alias in ("surface", "root") or alias.isdigit()):
+                raise RuntimeError("Duplicate or reserved material graph node alias: %s" % alias)
+            if native:
+                token = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", node_type).upper().replace(" ", "_")
+                token = re.sub(r"^(LUX_|SHADER_TYPE_)", "", token)
+                kind = getattr(lux, "SHADER_TYPE_" + token, None)
+                if kind is None:
+                    raise RuntimeError("Unknown material graph node type: %s" % node_type)
+                created = call_non_false_variants("material graph add_node", lambda: graph.newNode(kind))
+            else:
+                created = call_non_false_variants(
+                    "material graph add_node",
+                    lambda nt=node_type: graph.addNode(nt),
+                    lambda nt=node_type: graph.createNode(nt),
+                )
+            created_id = first_success(
+                lambda c=created: c.getID(),
+                lambda c=created: c.id,
+                default=created,
+            )
+            if alias:
+                aliases[alias] = created_id
+            node_params = op.get("parameters") or {}
+            applied_params = {}
+            for pname, raw_val in node_params.items():
+                val = normalize_parameter_value(raw_val)
+                if native:
+                    applied_params[pname] = write_shader_parameter(created, pname, val)
+                    continue
+                call_non_false_variants(
+                    "material graph node parameter '%s'" % pname,
+                    lambda c=created, p=pname, v=val: c.setParameter(p, v),
+                    lambda cid=created_id, p=pname, v=val: graph.setNodeParameter(cid, p, v),
+                )
+                applied_params[pname] = list(val) if isinstance(val, tuple) else val
+            results.append({
+                "index": idx,
+                "action": action,
+                "nodeType": node_type,
+                "nodeId": str(created_id),
+                "alias": alias,
+                "parameters": applied_params,
+            })
+        elif action == "connect":
+            src = resolve_node_ref(op.get("sourceNode"))
+            src_out = op.get("sourceOutput")
+            dst = resolve_node_ref(op.get("targetNode"))
+            dst_in = op.get("targetInput")
+            if native:
+                if src_out is not None:
+                    raise RuntimeError("Named source outputs are unsupported by this material graph API.")
+                target = graph.getNodeFromID(dst)
+                if first_success(lambda: target.getInputEdge(dst_in)):
+                    raise RuntimeError("Material graph input already connected. Disconnect it first.")
+                call_non_false_variants("material graph connect", lambda: graph.newEdge(src, dst, dst_in))
+            elif src_out is not None:
+                call_non_false_variants(
+                    "material graph connect",
+                    lambda s=src, so=src_out, d=dst, di=dst_in: graph.connect(s, so, d, di),
+                    lambda s=src, so=src_out, d=dst, di=dst_in: graph.connectNodes(s, d, di, so),
+                )
+            else:
+                call_non_false_variants(
+                    "material graph connect",
+                    lambda s=src, d=dst, di=dst_in: graph.connect(s, d, di),
+                    lambda s=src, d=dst, di=dst_in: graph.connectNodes(s, d, di),
+                )
+            results.append({
+                "index": idx,
+                "action": action,
+                "sourceNode": serialize_value(src),
+                "sourceOutput": src_out,
+                "targetNode": serialize_value(dst),
+                "targetInput": dst_in,
+            })
+        elif action == "disconnect":
+            dst = resolve_node_ref(op.get("targetNode"))
+            dst_in = op.get("targetInput")
+            if native:
+                edge = call_non_false_variants(
+                    "material graph disconnect", lambda: graph.getNodeFromID(dst).getInputEdge(dst_in)
+                )
+                call_non_false_variants("material graph disconnect", lambda: graph.removeEdge(edge))
+            else:
+                call_non_false_variants(
+                    "material graph disconnect",
+                    lambda d=dst, di=dst_in: graph.disconnect(d, di),
+                    lambda d=dst, di=dst_in: graph.disconnectInput(d, di),
+                )
+            results.append({
+                "index": idx,
+                "action": action,
+                "targetNode": serialize_value(dst),
+                "targetInput": dst_in,
+            })
+        elif action == "remove_node":
+            nid = resolve_node_ref(op.get("nodeId"))
+            if native and nid in (graph.getRoot().getID(), first_success(lambda: surface_node(graph).getID())):
+                raise RuntimeError("Cannot remove the root or active surface of a material graph.")
+            if not native and nid in ("root", "surface"):
+                raise RuntimeError("Cannot remove the root or active surface of a material graph.")
+            call_non_false_variants(
+                "material graph remove_node",
+                lambda n=nid: graph.removeNode(n),
+                lambda n=nid: graph.deleteNode(n),
+            )
+            results.append({
+                "index": idx,
+                "action": action,
+                "nodeId": serialize_value(nid),
+            })
+        else:
+            raise RuntimeError("Unsupported material graph action: %s" % action)
+
+    if hasattr(lux, "sync"):
+        lux.sync()
+
+    # A temporary disconnect is valid while replacing the shader, but saving a
+    # disconnected root makes KeyShot silently substitute a Wireframe shader.
+    if native or callable(getattr(graph, "getRoot", None)):
+        surface = surface_node(graph)
+        if surface.getID() == graph.getRoot().getID() or not graph.getNodeFromID(surface.getID()):
+            raise RuntimeError("Invalid material graph: reconnect the root surface before saving.")
+    else:
+        edges = first_success(lambda: graph.getConnections()) or []
+        if not any(isinstance(e, (list, tuple)) and len(e) == 4
+                   and e[2] == "root" and e[3] == "surface" and e[0] not in (None, "root") for e in edges):
+            raise RuntimeError("Cannot verify material graph surface connection before saving.")
+
+    output_scene_path = payload.get("outputScenePath")
+    if not output_scene_path:
+        raise RuntimeError("outputScenePath is required")
+    save_to(output_scene_path, payload)
+    output_files.append(output_scene_path)
+    return {
+        "materialName": mat_name,
+        "usage": usage,
+        "operations": results,
+        "savedScene": output_scene_path,
+    }
+
+
+def fit_camera(payload, output_files, warnings):
+    camera_name = payload.get("cameraName")
+    width = payload.get("width") or 1920
+    height = payload.get("height") or 1080
+    padding = payload.get("padding")
+    if padding is None:
+        padding = 0.1
+
+    if camera_name:
+        if camera_name not in camera_names():
+            raise RuntimeError("Camera not found: %s" % camera_name)
+        call_non_false_variants("activate camera", lambda: lux.setCamera(camera_name))
+
+    required = (
+        "getSceneTree", "getCameraPosition", "getCameraLookAt", "getCameraUp",
+        "getCameraFieldOfView", "getCameraLens", "setCameraLookAt", "setCameraPosition",
+    )
+    if any(not callable(getattr(lux, name, None)) for name in required):
+        raise RuntimeError("KeyShot API does not support automatic camera framing")
+    lens = lux.getCameraLens()
+    if lens.get("lens") != getattr(lux, "CAMERA_TYPE_PERSPECTIVE", None):
+        raise RuntimeError("Automatic camera framing supports perspective cameras only")
+
+    frame = product_camera_frame(
+        lux.getSceneTree().getBoundingBox(world=True),
+        lux.getCameraPosition(),
+        lux.getCameraLookAt(),
+        lux.getCameraUp(),
+        lux.getCameraFieldOfView(),
+        width,
+        height,
+        padding=padding,
+    )
+    call_non_false_variants("frame camera target", lambda: lux.setCameraLookAt(pt=frame["lookAt"]))
+    call_non_false_variants("frame camera position", lambda: lux.setCameraPosition(pos=frame["position"]))
+    if hasattr(lux, "saveCamera"):
+        try:
+            call_non_false_variants(
+                "save framed camera",
+                lambda: lux.saveCamera(),
+                lambda: lux.saveCamera(camera_name) if camera_name else False,
+            )
+        except RuntimeError:
+            warnings.append("Camera was framed, but this KeyShot version could not save the named view.")
+
+    output_scene_path = payload.get("outputScenePath")
+    if not output_scene_path:
+        raise RuntimeError("outputScenePath is required")
+    save_to(output_scene_path, payload)
+    output_files.append(output_scene_path)
+    return {
+        "cameraName": camera_name,
+        "frame": frame,
+        "savedScene": output_scene_path,
+    }
+
+
+def unique_variant_output_path(output_dir, variant_name, camera_name, image_format, used_stems):
+    v_stem = safe_filename(variant_name)
+    base = "%s__%s" % (v_stem, safe_filename(camera_name)) if camera_name else v_stem
+    stem = base
+    suffix = 2
+    while stem.lower() in used_stems:
+        stem = "%s-%s" % (base, suffix)
+        suffix += 1
+    used_stems.add(stem.lower())
+    return os.path.join(output_dir, "%s.%s" % (stem, image_format))
+
+
+def render_variants(payload, output_files, warnings):
+    scene_path = payload.get("scenePath")
+    output_dir = payload.get("outputDir")
+    variants = payload.get("variants") or []
+    explicit_cameras = payload.get("cameras")
+    render_all_cams = bool(payload.get("renderAllCameras", False))
+    width = payload.get("width") or 1920
+    height = payload.get("height") or 1080
+    image_format = payload.get("format") or "png"
+    continue_on_error = payload.get("continueOnError", True) is not False
+
+    if not scene_path:
+        raise RuntimeError("scenePath is required")
+    if not output_dir:
+        raise RuntimeError("outputDir is required")
+    if not variants:
+        raise RuntimeError("variants must contain at least one variant")
+
+    # Plan once against the untouched scene so failed setup or reload cannot
+    # shrink the matrix or change the filenames of later views.
+    cameras = explicit_cameras or [None]
+    if render_all_cams:
+        cameras = [name for name in camera_names() if name.lower() != "last_active"]
+        if not cameras:
+            raise RuntimeError("No cameras were found in the scene.")
+    os.makedirs(output_dir, exist_ok=True)
+    results = []
+    used_stems = set()
+    stopped = False
+
+    for v_index, variant in enumerate(variants):
+        name = variant.get("name") or ("variant-%s" % (v_index + 1))
+        views = [{
+            "variant": name, "camera": cam, "ok": False, "error": None, "skipped": True,
+            "outputPath": unique_variant_output_path(output_dir, name, cam, image_format, used_stems),
+        } for cam in cameras]
+        results.extend(views)
+        if stopped:
+            continue
+
+        try:
+            if variant.get("_setupError"):
+                raise RuntimeError(variant["_setupError"])
+            if v_index > 0:
+                open_scene(scene_path, warnings)
+            if variant.get("visibility"):
+                set_visibility({"targets": variant["visibility"]}, output_files, warnings, persist=False)
+            for assignment in variant.get("materialAssignments") or []:
+                apply_material_current(assignment, warnings)
+            for mat_edit in variant.get("materialParameters") or []:
+                set_material_parameters(mat_edit, output_files, warnings, persist=False)
+            if any(variant.get(k) is not None for k in (
+                "environmentName", "environmentPath", "brightness", "rotation", "backgroundColor"
+            )):
+                set_environment(variant, output_files, warnings, persist=False)
+        except Exception as exc:
+            warnings.append("Variant '%s' setup failed: %s" % (name, exc))
+            for view in views:
+                view.update(skipped=False, error=str(exc))
+                if isinstance(exc, SharedMaterialError):
+                    view.update(exc.details)
+            stopped = not continue_on_error
+            continue
+
+        for view in views:
+            view["skipped"] = False
+            try:
+                # Retain the entire request so every variant's input files stay protected.
+                render_payload = dict(payload, camera=view["camera"], outputPath=view["outputPath"],
+                                      width=width, height=height, format=image_format,
+                                      backgroundColor=variant.get("backgroundColor"))
+                render(render_payload, output_files, warnings)
+                view["ok"] = True
+            except Exception as exc:
+                view["error"] = str(exc)
+                warnings.append("Variant '%s' (camera %s) failed: %s" % (name, view["camera"] or "active", exc))
+                if not continue_on_error:
+                    stopped = True
+                    break
+
+    succeeded = len([r for r in results if r["ok"]])
+    failed = len([r for r in results if not r["ok"] and not r["skipped"]])
+    skipped = len([r for r in results if r["skipped"]])
+    return {
+        "scenePath": scene_path,
+        "outputDir": output_dir,
+        "variantCount": len(variants),
+        "total": len(results),
+        "succeeded": succeeded,
+        "failed": failed,
+        "skipped": skipped,
+        "continueOnError": continue_on_error,
+        "results": results,
+        "width": width,
+        "height": height,
+        "format": image_format,
+    }
 
 
 if __name__ == "__main__":

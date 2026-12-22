@@ -1,3 +1,4 @@
+import base64
 import os
 import sys
 import tempfile
@@ -126,6 +127,9 @@ class FakeRenderOptions:
         self.max_time = seconds
 
 
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+
+
 class RenderLux:
     def __init__(self):
         self.options = FakeRenderOptions()
@@ -136,6 +140,8 @@ class RenderLux:
 
     def renderImage(self, *args, **kwargs):
         self.render_calls.append((args, kwargs))
+        with open(args[0], "wb") as image:
+            image.write(PNG)
 
 
 class AllCameraRenderLux(RenderLux):
@@ -265,6 +271,7 @@ class EnvironmentLux(FakeLux):
 
     def setActiveEnvironment(self, name):
         self.active_environment_names.append(name)
+        self.environment.name = name
 
 
 class FakeObject:
@@ -336,7 +343,7 @@ class ProductRenderLux(StandardCameraLux):
     def renderImage(self, *args, **kwargs):
         if self.active_camera in self.failing:
             raise RuntimeError("simulated render failure")
-        self.render_calls.append((args, kwargs))
+        RenderLux.renderImage(self, *args, **kwargs)
 
 
 class ListCamerasTest(unittest.TestCase):
@@ -363,6 +370,11 @@ class ListCamerasTest(unittest.TestCase):
 
 
 class RenderTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.image = os.path.join(directory.name, "render.png")
+
     def test_unknown_camera_cannot_silently_render_the_active_view(self):
         lux = AllCameraRenderLux(["Front"])
         kb.lux = lux
@@ -393,7 +405,7 @@ class RenderTest(unittest.TestCase):
     def test_void_camera_setter_remains_compatible(self):
         lux = AllCameraRenderLux(["Front"])
         kb.lux = lux
-        kb.render({"outputPath": "render.png", "camera": "Front"}, [], [])
+        kb.render({"outputPath": self.image, "camera": "Front"}, [], [])
         self.assertEqual(lux.current_camera, "Front")
         self.assertEqual(len(lux.render_calls), 1)
 
@@ -401,7 +413,7 @@ class RenderTest(unittest.TestCase):
         lux = RenderLux()
         kb.lux = lux
         output_files = []
-        kb.render({"outputPath": "render.png", "samples": 64}, output_files, [])
+        kb.render({"outputPath": self.image, "samples": 64}, output_files, [])
 
         self.assertEqual(lux.options.max_samples, 64)
         self.assertIsNone(lux.options.max_time)
@@ -412,7 +424,7 @@ class RenderTest(unittest.TestCase):
         kb.lux = lux
         data = kb.render(
             {
-                "outputPath": "render.png",
+                "outputPath": self.image,
                 "qualityPreset": "preview",
                 "width": 960,
                 "height": 540,
@@ -430,7 +442,7 @@ class RenderTest(unittest.TestCase):
     def test_applies_max_time_through_render_options(self):
         lux = RenderLux()
         kb.lux = lux
-        kb.render({"outputPath": "render.png", "maxTimeSeconds": 10}, [], [])
+        kb.render({"outputPath": self.image, "maxTimeSeconds": 10}, [], [])
 
         self.assertEqual(lux.options.max_time, 10)
         self.assertEqual(lux.render_calls[0][1]["opts"], lux.options)
